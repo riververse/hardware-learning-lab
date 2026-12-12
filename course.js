@@ -74,7 +74,7 @@
     const get=id=>root.querySelector('#'+id);
     const svg=root.querySelector('.chain-wave');
     const buttons=Array.from(root.querySelectorAll('[data-stage]'));
-    // 高亮框独立于六个原生按钮。跨行时沿两排之间的空隙交接，
+    // 高亮框独立于六个原生按钮。跨行时保持轮廓，不把框压扁再弹开，
     // 读数、命中范围和读屏选中状态从用户点按的那一刻就使用新测点。
     const route=root.querySelector('.signal-route');
     const frameBox=document.createElement('span');
@@ -95,25 +95,21 @@
       const dx=old.left-base.left-x,dy=old.top-base.top-y;
       const moving=measuredStage!==stage;
       measuredStage=stage;
-      if(!animate||moving)frameBox.getAnimations().forEach(anim=>anim.cancel());
+      if(moving||reduced.matches)frameBox.getAnimations().forEach(anim=>anim.cancel());
       Object.assign(frameBox.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'});
       if(!moving||!animate||!old.width||reduced.matches||!frameBox.animate)return;
-      const frames=Math.abs(dy)>height*.45?[
+      // 快速反选时旧框可能仍在两级之间。以上一帧的实际矩形为起点，
+      // 用单段缓动保留两端速度连续，跨排时先淡出一部分，避免误指中间级。
+      const across=Math.abs(dy)>height*.45;
+      frameBox.animate([
         {transform:'translate('+dx+'px,'+dy+'px)'},
-        {transform:'translate('+dx+'px,'+dy*.5+'px) scale(.66,.055)',offset:.34},
-        {transform:'translate(0,'+dy*.5+'px) scale(.66,.055)',offset:.61},
-        {transform:'none'}
-      ]:[
-        {transform:'translateX('+dx+'px)'},
-        {transform:'translateX('+dx*.37+'px) scaleX(1.12)',offset:.35},
-        {transform:'translateX('+(-Math.sign(dx)*4)+'px)',offset:.78},
-        {transform:'none'}
-      ];
-      frameBox.animate(frames,{duration:450,easing:'cubic-bezier(.36,.1,.18,1)'});
+        {transform:'translate(0,0)'}
+      ],{duration:across?340:290,easing:'cubic-bezier(.25,.55,.28,1)'});
+      if(across)frameBox.animate([{opacity:1},{opacity:.04,offset:.15},{opacity:.04,offset:.5},{opacity:1}],{duration:340});
       const caption=root.querySelector('.chain-controls header');
       caption.getAnimations().forEach(anim=>anim.cancel());
-      caption.animate([{opacity:.35,transform:'translateX('+(-Math.sign(dx||dy)*16)+'px)'},{opacity:1,transform:'none'}],
-        {duration:370,easing:'cubic-bezier(.22,.75,.27,1)'});
+      caption.animate([{opacity:.62,transform:'translateX('+(-Math.sign(dx||dy)*7)+'px)'},{opacity:1,transform:'none'}],
+        {duration:260,easing:'cubic-bezier(.22,.75,.27,1)'});
     }
     new ResizeObserver(()=>alignStation(false)).observe(route);
     // 手动测量优先。停止动画只移去扫描层，保留所选级、开关和测量游标。
@@ -154,7 +150,12 @@
       const w=svg.clientWidth,h=svg.clientHeight;
       if(!w||!h){stop();return;}
       cancelAnimationFrame(frame);
-      if(animate&&!reduced.matches)scanStarted=performance.now();
+      // 不同测点之间保留同一份信号。手动切换时只做输入输出交接，
+      // 扫描光标留给逐级演示，避免刚点一次就与测量游标抢位置。
+      const handoff=animate&&measuredStage>=0&&Math.abs(measuredStage-stage)===1;
+      const forward=measuredStage<stage;
+      if(animate&&!reduced.matches&&(timer||play.getAttribute('aria-pressed')==='true'||spectrum))
+        scanStarted=performance.now();
       const noise=Number(get('noiseLevel').value);
       const sine=(f,t,filtered=false)=>{
         const x=filtered&&enabled?f/fc:0;
@@ -222,8 +223,9 @@
         svg.innerHTML=image;
         if(scanStarted!==null){
           svg.querySelectorAll('rect').forEach((bar,i)=>{
-            const motion=bar.animate([{transform:'scaleY(.08)'},{transform:'scaleY(1)'}],
-              {duration:410,delay:55*i,fill:'backwards',easing:'cubic-bezier(.2,.76,.3,1)'});
+            // 频谱柱的长度代表真实幅度，用明度接力，避免短时间内读到虚假的峰值。
+            const motion=bar.animate([{opacity:.48},{opacity:1}],
+              {duration:250,delay:32*i,fill:'backwards',easing:'ease-out'});
             motion.currentTime=performance.now()-scanStarted;
           });
         }
@@ -234,7 +236,15 @@
         get('probeAfter').textContent='2 kHz · '+Number(noises[stage+1].toFixed(1))+' mV';
       }else{
         const output=curve(stage+1,false);
-        svg.innerHTML=image+curve(stage,true)+output+'<g class="probe"></g>';
+        svg.innerHTML=image+'<g class="incoming">'+curve(stage,true)+'</g><g class="outgoing">'+output+'</g><g class="probe"></g>';
+        if(handoff&&!reduced.matches){
+          // 第 n 级输出等于第 n+1 级输入。先让同一条线从绿变橙，再显出新输出。
+          // 回看时交换角色。图形直接用目标量程，保持真实采样点和游标坐标。
+          const shared=svg.querySelector(forward?'.incoming':'.outgoing');
+          const fresh=svg.querySelector(forward?'.outgoing':'.incoming');
+          shared.classList.add(forward?'from-output':'from-input');
+          fresh.animate([{opacity:.22},{opacity:1}],{duration:300,delay:80,fill:'backwards',easing:'ease-out'});
+        }
         // 扫描点沿实际输出走一遍。量化和平均两级只踏过真实采样点。
         // 叠加层不改变下方波形和读数，尺寸变化重绘时沿用同一时间起点。
         if(scanStarted!==null&&performance.now()-scanStarted<1050){
@@ -352,9 +362,55 @@
       pulse.animate([{transform:'scale(1)',opacity:.86},{transform:'scale(2.7)',opacity:0}],
         {duration:510,easing:'cubic-bezier(.2,.65,.35,1)'});
     };
-    root.querySelectorAll('[data-domain]').forEach(b=>b.onclick=()=>{stop();spectrum=b.dataset.domain==='spectrum';draw(true);});
-    get('bypass').onclick=()=>{stop();enabled=!enabled;draw(true);};
-    buttons.forEach((button,i)=>button.onclick=()=>{stop();stage=i;draw(true);});
+    // 横轴含义变化时不在毫秒、赫兹之间插值。只把同一个选中块移过去，
+    // 用扫过的亮度引导视线。图形和轴标签从第一帧起就是新量纲。
+    let curtain;
+    root.querySelectorAll('[data-domain]').forEach(b=>b.onclick=()=>{
+      stop();
+      const to=b.dataset.domain==='spectrum';
+      if(to===spectrum)return;
+      const tabs=b.parentNode;
+      const before=(curtain||tabs.querySelector('[aria-pressed=true]')).getBoundingClientRect();
+      curtain?.remove();curtain=null;
+      spectrum=to;draw(true);
+      if(reduced.matches||!svg.animate)return;
+      const now=b.getBoundingClientRect(),bar=document.createElement('i');
+      bar.className='domain-slide';bar.setAttribute('aria-hidden','true');b.append(bar);
+      curtain=bar;
+      const move=bar.animate([
+        {transform:'translateX('+(before.x-now.x)+'px) scaleX('+before.width/now.width+')'},
+        {transform:'none'}
+      ],{duration:360,easing:'cubic-bezier(.18,.7,.29,1)'});
+      move.onfinish=move.oncancel=()=>{bar.remove();if(curtain===bar)curtain=null;};
+      if(!to)svg.querySelector('.outgoing').animate([
+        {clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0% 0 0)'}
+      ],{duration:510,easing:'cubic-bezier(.21,.68,.3,1)'});
+    });
+    // 接入和旁路共用相同的量程。保留一次有明确标注的上次输出作为比较，
+    // 当前曲线和游标立即就位。切换测点或调参重绘后，旧图层随原 SVG 内容移除。
+    get('bypass').onclick=()=>{
+      stop();
+      const old=!spectrum&&!reduced.matches&&svg.animate&&svg.querySelector('.outgoing')?.cloneNode(true);
+      enabled=!enabled;draw(true);
+      if(!old)return;
+      old.querySelector('.under')?.remove();
+      old.setAttribute('class','last-output');old.setAttribute('aria-hidden','true');
+      old.insertAdjacentHTML('beforeend','<text x="52" y="20">虚线 · 上次输出</text>');
+      svg.insertBefore(old,svg.querySelector('.incoming'));
+      const fade=old.animate([{opacity:.85},{opacity:.78,offset:.52},{opacity:0}],{duration:1700,fill:'forwards'});
+      fade.onfinish=fade.oncancel=()=>old.remove();
+    };
+    buttons.forEach((button,i)=>{
+      button.onclick=()=>{stop();stage=i;draw(true);};
+      button.onkeydown=e=>{
+        const stride=buttons[3].offsetTop!==buttons[0].offsetTop?3:1;
+        const move={ArrowRight:1,ArrowLeft:-1,ArrowDown:stride,ArrowUp:-stride,Home:-i,End:buttons.length-1-i};
+        if(!Object.hasOwn(move,e.key)||e.altKey||e.ctrlKey||e.metaKey)return;
+        e.preventDefault();
+        const next=buttons[i+move[e.key]];
+        if(next&&next!==button){next.focus();next.click();}
+      };
+    });
     new ResizeObserver(()=>draw()).observe(svg);draw(true);
   }
   // 每个分量的频率、滤波后的峰值与相位直接从同一组实验参数得到。

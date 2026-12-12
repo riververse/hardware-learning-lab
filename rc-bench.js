@@ -114,6 +114,8 @@ globalThis.mountRC = (() => {
     const all = selector => [...root.querySelectorAll(selector)];
     const screen = $('.rc-screen'), svg = $('.rc-screen svg');
     let p = { ...initial }, circuit, graph, activePointer;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let sweepFrame = 0, target = null, jumpWave;
     const u = () => p.cursor / 1000;
     const otherC = () => p.c === 10 ? 100 : 10;
     const readout = () => {
@@ -213,9 +215,11 @@ globalThis.mountRC = (() => {
     function render() {
       circuit = model(p);
       const square = p.wave === 'square';
-      const selected = !square && p.r===15.8 && p.c===10 ? 3 :
-        square && p.f===500 && p.r===15.8 ? (p.c===10 ? 1 : p.c===100 ? 2 : 0) : 0;
-      for (const [key, value] of Object.entries({ step:selected, wave:p.wave, freq:p.f })) {
+      // 预设按钮表示用户选中的目标。经过 500 Hz 等中间点时，不误亮其他按键。
+      const choice = target || p;
+      const selected = !square && choice.r===15.8 && choice.c===10 ? 3 :
+        square && choice.f===500 && choice.r===15.8 ? (choice.c===10 ? 1 : choice.c===100 ? 2 : 0) : 0;
+      for (const [key, value] of Object.entries({ step:selected, wave:p.wave, freq:choice.f })) {
         all('[data-rc-' + key + ']').forEach(el => el.setAttribute('aria-pressed', String(
           el.getAttribute('data-rc-' + key) === String(value))));
       }
@@ -235,28 +239,75 @@ globalThis.mountRC = (() => {
       $('.rc-source').setAttribute('d', square ? 'M35 102H43V88H55V102H61' : 'M35 95Q41 77 48 95T61 95');
       $('.rc-r-label').textContent = units.r;
       $('.rc-c-label').textContent = units.c;
-      $('.rc-jumps').innerHTML = set('jump', square ?
-        [[1000,'上升沿'],[1250,'高电平中点'],[1499,'下降沿前']] :
-        [[1000,'输入过零'],[1250,'输入峰值']]);
-      explain();
+      // 调参途中保留按钮节点，避免键盘焦点、指针按下和松开分属两个按钮。
+      if (jumpWave !== p.wave) {
+        jumpWave = p.wave;
+        $('.rc-jumps').innerHTML = set('jump', square ?
+          [[1000,'上升沿'],[1250,'高电平中点'],[1499,'下降沿前']] :
+          [[1000,'输入过零'],[1250,'输入峰值']]);
+      }
+      // 只在落定时排版下方的长文，避免每帧刷新长段公式影响读者的滚动位置。
+      if (!target) explain();
       plot();
       if (!graph) updateCursor();
     }
+    // p 是画面当前真实参数，target 是按键选定的终点。保存、切页时先落到终点，
+    // 直接拖动则接手当前值，旧帧不得覆盖读者刚设定的滑块。
+    function halt(finish = false) {
+      cancelAnimationFrame(sweepFrame);
+      const end = target;
+      target = null;
+      delete screen.dataset.sweep;
+      if (finish && end) { p = end; render(); }
+    }
+    /**
+     * 用预设切换频率、电容或游标。沿用两周期横轴，按对数步进扫过真实元件值，
+     * 各帧重新求解 RC 模型，方波边沿和游标读数保持一致。换波形则直接换轴。
+     */
+    function sweepTo(end) {
+      halt();
+      const start = p;
+      const tuning = ['f','r','c'].some(k => start[k] !== end[k]);
+      if (start.wave !== end.wave || reduced.matches || !graph || document.hidden ||
+          (!tuning && start.cursor === end.cursor)) {
+        p = end; render(); return;
+      }
+      target = end;
+      const began = performance.now(), ms = tuning ? 390 : 260;
+      if (tuning) screen.dataset.sweep = '调参演示';
+      function advance(now) {
+        const t = clamp((now - began) / ms, 0, 1);
+        if (t === 1 || reduced.matches || document.hidden || !graph) { halt(true); return; }
+        const a = t * t * (3 - 2 * t);
+        const step = (key, unit) => Math.round(start[key] * (end[key] / start[key]) ** a / unit) * unit;
+        p = {...end, f:step('f',10), r:+step('r',.1).toFixed(1), c:step('c',1),
+          cursor:Math.round(start.cursor + a * (end.cursor - start.cursor))};
+        if (tuning) render();
+        else updateCursor();
+        sweepFrame = requestAnimationFrame(advance);
+      }
+      sweepFrame = requestAnimationFrame(advance);
+    }
+    window.addEventListener('hashchange', () => halt(true));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) halt(true); });
+    reduced.addEventListener('change', () => { if (reduced.matches) halt(true); });
     root.addEventListener('click', e => {
       const button = e.target.closest('button');
       if (!button || !root.contains(button)) return;
       const { rcStep, rcWave, rcFreq, rcJump } = button.dataset;
-      if (rcJump) { p.cursor = Number(rcJump); updateCursor(); return; }
-      if (rcStep) {
-        p = {...initial};
-        if (rcStep === '2') { p.c = 100; p.compare = true; }
-        if (rcStep === '3') { p.wave = 'sine'; p.f = 100; p.cursor = 1250; }
-      } else if (rcWave) p.wave = rcWave;
-      else if (rcFreq) p.f = Number(rcFreq);
+      const next = {...(target || p)};
+      if (rcJump) next.cursor = Number(rcJump);
+      else if (rcStep) {
+        Object.assign(next, initial);
+        if (rcStep === '2') { next.c = 100; next.compare = true; }
+        if (rcStep === '3') { next.wave = 'sine'; next.f = 100; next.cursor = 1250; }
+      } else if (rcWave) next.wave = rcWave;
+      else if (rcFreq) next.f = Number(rcFreq);
       else return;
-      render();
+      sweepTo(next);
     });
     root.addEventListener('input', e => {
+      halt();
       const key = e.target.dataset.rcRange;
       if (key) p[key] = Number(e.target.value);
       else if (e.target === $('.rc-compare input')) p.compare = e.target.checked;
@@ -272,6 +323,7 @@ globalThis.mountRC = (() => {
     }
     screen.addEventListener('pointerdown', e => {
       if (e.button !== 0 || !e.isPrimary) return;
+      halt(true);
       activePointer = e.pointerId;
       screen.setPointerCapture(activePointer);
       drag(e);
@@ -286,6 +338,7 @@ globalThis.mountRC = (() => {
         Home:-2000, End:2000, PageUp:100, PageDown:-100 };
       if (!Object.prototype.hasOwnProperty.call(changes, e.key)) return;
       e.preventDefault();
+      halt(true);
       p.cursor = clamp(p.cursor + changes[e.key], 0, 2000);
       updateCursor();
     });
@@ -296,6 +349,7 @@ globalThis.mountRC = (() => {
     return {
       /** 记录瞬时读数与参数副本，后续调节不影响已保存的记录。 */
       snapshot() {
+        halt(true);
         const v = readout();
         return { params:{...p},
           setup:(p.wave==='square' ? '方波' : '正弦波') + ' ' + freq(p.f) + '，' + p.r + ' kΩ，' +
@@ -305,6 +359,7 @@ globalThis.mountRC = (() => {
       },
       /** 只接收本章字段，按控件的范围与步长修正旧记录或缺失值。 */
       restore(params) {
+        halt();
         const raw = params && typeof params === 'object' ? params : {};
         p = {...initial, wave:raw.wave === 'sine' ? 'sine' : 'square', compare:raw.compare === true};
         for (const [key, min, max, scale] of [['f',100,10000,.1],['r',1,47,10],['c',1,220,1],['cursor',0,2000,1]]) {

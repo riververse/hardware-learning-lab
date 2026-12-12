@@ -73,15 +73,30 @@ footer a{color:#3b5054}
 .station-frame:after{content:"";position:absolute;bottom:-7px;left:50%;width:10px;height:10px;margin-left:-5px;background:var(--brand);clip-path:polygon(0 0,100% 0,50% 90%)}
 @media(prefers-reduced-motion:no-preference){
  .signal-route button[aria-pressed=true]{border-color:transparent;box-shadow:none;transition:background-color .25s ease}
- /* 只淡出当前视口，保持读者视线稳定。短标记沿目录移动，章节高度不参与插值。 */
- html[data-turn]::view-transition-group(root){animation-duration:.27s}
- html[data-turn]::view-transition-old(root){animation:read-out .27s ease-out both;mix-blend-mode:normal}
- html[data-turn]::view-transition-new(root){animation:read-in .27s ease-out both;mix-blend-mode:normal}
+ /* 页眉、翻页控件和目录位置不动。保留底图，用新视口盖住它，
+    避免两张快照同时半透明造成白闪。深处返回只换视口，不拉伸整篇长文。 */
+ html[data-turn]::view-transition-group(root){animation-duration:.36s}
+ html[data-turn]::view-transition-old(root){animation:none;mix-blend-mode:normal}
+ html[data-turn]::view-transition-new(root){animation:read-in .3s cubic-bezier(.3,.08,.2,1) both;mix-blend-mode:normal}
+ html[data-turn]:not([data-turn=deep]) .mast{view-transition-name:course-mast}
+ /* 软边自标题向下交接，反向阅读则由下向上。任一时刻只有交界处
+    少量像素同时含两幅画面，避免整页文字和两组波形重叠难读。 */
+ @supports (mask-image:linear-gradient(black,transparent)){
+   html[data-turn]::view-transition-new(root){
+     mask-image:linear-gradient(to bottom,#000 47.5%,transparent 52.5%);
+     mask-size:100% 212%;mask-repeat:no-repeat;
+     animation:read-page .36s cubic-bezier(.32,.08,.24,1) both;
+   }
+   html[data-turn=back]::view-transition-new(root){
+     mask-image:linear-gradient(to top,#000 47.5%,transparent 52.5%);
+     animation-direction:reverse;animation-timing-function:cubic-bezier(.76,0,.68,.92);
+   }
+   @keyframes read-page{from{mask-position:0 100%}to{mask-position:0 0}}
+ }
  html[data-turn]:not([data-turn=deep]) #chapters a[aria-current]:before{view-transition-name:chapter-mark}
  html[data-turn]::view-transition-group(chapter-mark){animation-duration:.34s;animation-timing-function:cubic-bezier(.2,.75,.23,1)}
  html[data-turn]:not([data-turn=deep]) .course-rail{view-transition-name:reading-rail}
  html[data-turn]::view-transition-group(reading-rail){animation-duration:.25s}
- @keyframes read-out{to{opacity:0}}
  @keyframes read-in{from{opacity:0}to{opacity:1}}
  .reading-line{transition:transform .36s cubic-bezier(.22,.75,.23,1)}
 }
@@ -110,6 +125,13 @@ footer a{color:#3b5054}
 .signal-route path:last-child{stroke-dasharray:1 1}
 .chain-wave rect{transform-box:fill-box;transform-origin:bottom}
 @media(prefers-reduced-motion:no-preference){
+ /* 同一个测点从上级输出接到本级输入。颜色下传给整组采样点，只开一个动画。 */
+ .chain-wave .from-output{animation:take-input .34s ease-out both}
+ .chain-wave .from-input{animation:take-output .34s ease-out both}
+ .chain-wave .from-output .before,.chain-wave .from-input .after{stroke:currentColor}
+ .chain-wave .from-output .dot-before,.chain-wave .from-input .dot-after{fill:currentColor}
+ @keyframes take-input{0%,22%{color:var(--accent)}100%{color:var(--orange)}}
+ @keyframes take-output{0%,22%{color:var(--orange)}100%{color:var(--accent)}}
  .ripple-meter b{transition:transform 300ms cubic-bezier(.22,.75,.3,1)}
  .signal-route button[aria-pressed=true].in-tour{background:#fff3ec linear-gradient(to right,#df653e,#df653e) left bottom/0 3px no-repeat;animation:tour-progress var(--tour-duration) linear forwards}
  @keyframes tour-progress{to{background-size:100% 3px}}
@@ -453,3 +475,12 @@ footer a{padding-block:8px;text-decoration:underline;text-underline-offset:4px}
  dialog[open],details[open]>p{animation:hardware-in 180ms ease-out}
  @keyframes hardware-in{from{transform:translateY(6px);opacity:.45}to{transform:translateY(0);opacity:1}}
 }
+
+/* 选中块在时域与频域之间移动。读数保持原始尺度和颜色。 */
+.chain-tabs button:has(.domain-slide){position:relative;isolation:isolate;background:transparent}
+.domain-slide{position:absolute;inset:0;z-index:-1;border-radius:4px;transform-origin:0 50%;background:#d8f5ed;pointer-events:none}
+.chain-wave .last-output{pointer-events:none}
+.chain-wave .last-output path{stroke:#e4ebfa;stroke-width:1.25;stroke-dasharray:4 4}
+.chain-wave .last-output circle{fill:transparent;stroke:#e4ebfa;stroke-width:1}
+.chain-wave .last-output text{fill:#fff;font-size:12px;stroke:#172932;stroke-width:4px;paint-order:stroke}
+@media(prefers-reduced-motion:reduce){.chain-wave .last-output{display:none}}

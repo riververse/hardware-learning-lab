@@ -31,6 +31,7 @@
 .rc-period {margin-left:auto;white-space:nowrap}
 .rc-screen {flex:1 0 230px;position:relative;cursor:crosshair;touch-action:pan-y;user-select:none;-webkit-user-select:none;width:100%;min-width:0}
 .rc-screen svg {position:absolute;inset:0;display:block;width:100%;height:100%;font-family:var(--rc-mono);pointer-events:none}
+.rc-screen[data-sweep]::after {content:attr(data-sweep);position:absolute;right:12px;top:0;color:#89e7d5;font:12px/1.4 var(--rc-mono);pointer-events:none}
 .rc-legend {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;border-block:1px solid #3b5159;padding:13px 0}
 .rc-reading {min-width:0;color:#e8edf2;display:grid;gap:4px}
 .rc-vc {color:#55e2c4}
