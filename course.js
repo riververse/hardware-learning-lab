@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const chapters = [
-    ['chain','从传感器到单片机','信号是怎样被电路改变的？','一个传感器输出微弱的正弦信号，里面混着高频干扰。点选下面任意一级，看看这段信号经过它之后发生了什么。'],
+    ['chain','从传感器到单片机','干扰是在哪一级被滤掉的？','先断开再接入 RC 低通，看细小的波纹怎么变。点选任一测点，沿着信号一路追到单片机。'],
     ['components','认识 10 种元器件','每个元件对信号做了什么？','先从电阻、电容、电感和运放开始。读懂它们，再用相同的方法分析开关、限幅、比较和采样。'],
     ['basics','电阻、电容与电感','电阻看大小，电容和电感看变化','先把导数理解成变化的速度。试着把变化方向反过来，再看电流或电压的符号。'],
     ['rc','RC 充放电与滤波','同一组 RC，低通还是高通？','低通保留较慢的变化，高通保留较快的变化。先拖动游标，比较同一时刻电容和电阻两端的电压，再换成正弦波扫频。'],
@@ -23,7 +23,13 @@
     ['噪声、接地、去耦、PCB 布局','辨认供电与回流引起的干扰，缩小高频回路并验证。']
   ];
   function pathTable(root,passed,solved){
-    root.innerHTML='<div class="path-table">'+stages.map(([subject,goal],i)=>{
+    // 由已有自测结果推导下一站，即使跳着学也能回到最早还没通过的实验。
+    const next=CircuitLessons.find(l=>!passed.includes(l.id));
+    const target=next?(next.id==='harmonics'?'harmonics/lab':next.id):'problem';
+    const headline=next?next.title:solved?'重温第一道电路练习':'试试第一道电路练习';
+    root.innerHTML='<a class="next-task" href="#'+target+'"><div><small>专项自测 · 已答对 '+passed.length+' / '+stages.length+'</small>'+
+      '<strong>'+headline+'</strong></div><span>'+(passed.length?'继续':'开始')+'练习 →</span></a>'+
+      '<div class="path-table">'+stages.map(([subject,goal],i)=>{
       const {id,title}=CircuitLessons[i];
       return '<a href="#'+id+(id==='harmonics'?'/lab':'')+'"><span class="key-no">0'+(i+1)+'</span><div><h2>'+subject+'</h2><p>'+goal+'</p></div><div class="path-link">'+
         (passed.includes(id)?'<b>自测已答对</b>':'')+title+' <span>↗</span></div></a>';
@@ -49,10 +55,11 @@
   ];
   function signalChain(root){
     root.innerHTML='<div class="signal-route" aria-label="选择一级电路">'+links.map(([name,,shape],i)=>
-      '<button data-stage="'+i+'"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="'+shape+'"/></svg><span>'+name+'</span></button>'
+      '<button data-stage="'+i+'"><small aria-hidden="true">0'+(i+1)+'</small><svg viewBox="0 0 40 32" aria-hidden="true"><path d="'+shape+'"/></svg><span>'+name+'</span></button>'
     ).join('')+'</div>'+
     '<div class="chain-desk"><figure class="chain-figure"><figcaption><div class="chain-tabs" role="group" aria-label="观察方式"><button data-domain="time">时域波形</button><button data-domain="spectrum">频谱</button></div><div class="legend"><span><b class="key in"></b><span id="beforeName"></span></span><span><b class="key out"></b><span id="afterName"></span></span></div></figcaption>'+
-    '<svg class="chain-wave" role="img"></svg><div class="chain-axis"></div></figure>'+
+    '<svg class="chain-wave"></svg><div class="chain-axis"></div>'+
+    '<div class="probe-readings"><span id="probeMode"></span><span id="probeBefore"></span><span id="probeAfter"></span></div></figure>'+
     '<div class="chain-controls"><header><small id="station"></small><h2 id="stationTitle"></h2></header><p id="description"></p>'+
     '<div class="mix-row"><label for="noiseLevel">干扰峰值</label><output for="noiseLevel" id="noiseVal"></output></div>'+
     '<input type="range" id="noiseLevel" min="0" max="70" step="5" value="40">'+
@@ -66,6 +73,28 @@
     const svg=root.querySelector('.chain-wave');
     const buttons=Array.from(root.querySelectorAll('[data-stage]'));
     let stage=2,enabled=true,spectrum=false;
+    let position=.1,inspect;
+    // 横移游标只刷新测点层，不重建整幅波形。归一化位置可在换级、改变干扰、
+    // 横竖屏切换后继续使用。纵向滚动由浏览器处理，频谱模式不响应时间游标。
+    const probeEvent=e=>{
+      if(!spectrum&&inspect)inspect(e.clientX-svg.getBoundingClientRect().left);
+    };
+    svg.onpointerdown=e=>{
+      if(spectrum||!e.isPrimary||e.button!==0)return;
+      svg.setPointerCapture(e.pointerId);
+      probeEvent(e);
+    };
+    svg.onpointermove=e=>{if(svg.hasPointerCapture(e.pointerId))probeEvent(e);};
+    svg.onkeydown=e=>{
+      if(spectrum||!inspect)return;
+      const step=stage>=4?1/160:1/1200;
+      const keys={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1};
+      if(e.key==='Home')position=0;
+      else if(e.key==='End')position=1;
+      else if(Object.hasOwn(keys,e.key))position+=keys[e.key]*step*(e.shiftKey?10:1);
+      else return;
+      e.preventDefault();inspect();
+    };
     const pi=Math.PI, omega=2*pi, fs=8000;
     const fc=1/(omega*15800*33e-9);
     function draw(){
@@ -136,8 +165,37 @@
           }
         });
         svg.innerHTML=image;
-      }else svg.innerHTML=image+curve(stage,true)+curve(stage+1,false);
-      svg.setAttribute('aria-label',spectrum?'100 Hz 和 2 kHz 分量的输入、输出峰值，单位毫伏':'20 毫秒内的输入输出交流波形，单位毫伏');
+        svg.setAttribute('role','img');
+        for(const attr of ['aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext','tabindex'])svg.removeAttribute(attr);
+        get('probeMode').textContent='本级输出峰值';
+        get('probeBefore').textContent='100 Hz · '+Number(values[stage+1].toFixed(1))+' mV';
+        get('probeAfter').textContent='2 kHz · '+Number(noises[stage+1].toFixed(1))+' mV';
+      }else{
+        svg.innerHTML=image+curve(stage,true)+curve(stage+1,false)+'<g class="probe"></g>';
+        svg.setAttribute('role','slider');
+        svg.setAttribute('tabindex','0');
+        svg.setAttribute('aria-valuemin','0');
+        svg.setAttribute('aria-valuemax','20');
+        // 数字级必须吸附到真实采样点。模拟级使用绘图时的 1200 等分坐标，
+        // 因而游标、两路电压和屏幕上的曲线始终对应同一时刻。
+        inspect=px=>{
+          const steps=stage>=4?160:1200;
+          const u=px===undefined?position:(px-x0)/(x(1)-x0);
+          position=Math.round(Math.min(1,Math.max(0,u))*steps)/steps;
+          const t=position*.02,xx=x(position),ms=Number((t*1000).toFixed(3));
+          const a=chain[stage](t),b=chain[stage+1](t);
+          const point=(v,color)=>'<circle cx="'+xx+'" cy="'+y(v)+'" r="4" class="'+color+'"/>';
+          svg.querySelector('.probe').innerHTML=line('M'+xx+' '+y(limit)+'V'+y(-limit),'probe-line')+
+            point(a,'dot-before')+point(b,'dot-after');
+          get('probeMode').textContent=ms+' ms';
+          get('probeBefore').textContent=Number(a.toFixed(1))+' mV';
+          get('probeAfter').textContent=Number(b.toFixed(1))+' mV';
+          svg.setAttribute('aria-valuenow',ms);
+          svg.setAttribute('aria-valuetext',ms+' 毫秒，'+get('beforeName').textContent+' '+get('probeBefore').textContent+
+            '，'+get('afterName').textContent+' '+get('probeAfter').textContent);
+        };
+      }
+      svg.setAttribute('aria-label',spectrum?'100 Hz 和 2 kHz 分量的输入、输出峰值，单位毫伏':'拖动或用左右键移动游标，比较两路电压');
       root.querySelector('.chain-axis').innerHTML=spectrum?'<span>频谱 · 只看两个频率</span><span>峰值 / mV</span>':'<span>电压 / mV · 相对 1.65 V</span><span>时间 / ms</span>';
       root.querySelectorAll('[data-domain]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.domain==='spectrum')===spectrum)));
       const names=['原始信号','等阻值分压','一阶低通','同相放大','量化采样','滑动平均'];
@@ -154,6 +212,11 @@
       root.querySelector('.chain-status').textContent=enabled?'已接入':'已旁路';
       get('beforeName').textContent=stage===0?'理想信号':stage===5?'采样点':'本级输入';
       get('afterName').textContent=stage===0?'传感器输出':stage===4?'量化点':stage===5?'平均值':'本级输出';
+      if(!spectrum){
+        get('probeBefore').dataset.label=get('beforeName').textContent;
+        get('probeAfter').dataset.label=get('afterName').textContent;
+        inspect();
+      }
       get('explore').href='#'+link[5];get('explore').textContent=link[4]+'　↗';
       get('chainData').textContent='在'+link[0]+'这一级，输出的 100 Hz 峰值约 '+Number(values[stage+1].toFixed(1))+' mV，2 kHz 干扰峰值约 '+Number(noises[stage+1].toFixed(1))+' mV。'+
         (stage>=4?'幅值估算忽略量化误差。':stage===2&&enabled?'截止频率约 305 Hz。':'');

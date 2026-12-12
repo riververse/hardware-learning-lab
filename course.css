@@ -99,9 +99,9 @@ footer a{color:#3b5054}
 .chain-controls input{margin:4px 0 8px}
 .chain-controls #bypass{gap:10px;padding:12px 0;margin-top:4px;border-top:1px solid var(--line)}
 .chain-status{margin-left:auto;font-size:12px;font-weight:500;color:#62706c}
-#bypass i{display:flex;justify-content:flex-start;min-width:40px;height:23px;background:#87948f;padding:3px;border-radius:14px}
+#bypass i{display:flex;justify-content:flex-start;width:41px;flex:none;height:23px;background:#87948f;padding:3px;border-radius:14px}
 #bypass i:after{content:"";border-radius:50%;background:white;width:17px;height:17px;box-shadow:0 1px 2px #14232124}
-#bypass[aria-checked=true] i{justify-content:flex-end;background:#d64c26}
+#bypass[aria-checked=true] i{background:#d64c26}
 #explore{display:block;color:#fff;font-size:14px;font-weight:550;background:#203439;text-align:center;padding:10px 5px;border-radius:6px;margin-top:7px}
 #explore:hover{background:#314a4f}
 .chain-read{display:flex;align-items:baseline;gap:18px;padding:16px 0;color:#41504f;font-size:15px;line-height:1.85}
@@ -255,4 +255,148 @@ footer a{color:#3b5054}
 }
 @media(prefers-reduced-motion:reduce){
  .signal-route button{transition:none}
+}
+
+/* 纸面上的测点沿信号方向编号。图与参数保留共同基线，控制面板不随读数跳动。 */
+body{line-break:strict;letter-spacing:0}
+.course-head h1,.lesson-head h1,.cb-book h3,.fp-lab h2{text-wrap:balance;font-weight:700}
+.layout{padding-top:24px}
+.course-head,.lesson-head{margin-block:12px 20px}
+.course-head p,.lead{max-width:50em}
+.course-head h1,.lesson-head h1{font-size:clamp(30px,2.45vw,38px);margin-bottom:8px}
+.signal-route button small{position:absolute;top:8px;left:10px;font:12px var(--mono);color:#657572}
+.signal-route button[aria-pressed=true] small{color:var(--brand)}
+.signal-route button{padding-block:12px 10px;gap:6px;border-radius:6px}
+.signal-route{margin-bottom:16px}
+.chain-desk,.instrument{border-radius:10px}
+.chain-figure{padding-block:16px}
+.chain-figure .chain-wave{height:clamp(190px,15vw,240px)}
+.chain-wave[role=slider]{touch-action:pan-y;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.chain-wave .probe-line{stroke:#edf8f4;stroke-dasharray:3 3;stroke-width:1.3}
+.chain-wave .probe circle{stroke:#162d32;stroke-width:1.4}
+.chain-axis{margin-top:6px;font-size:12px}
+.probe-readings{
+ display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
+ font:600 16px/1.4 var(--mono);border-top:1px solid #3a5058;padding-top:12px;margin-top:12px;
+ font-variant-numeric:tabular-nums;color:#edf8f4
+}
+.probe-readings span{white-space:nowrap}
+#probeMode{font-size:14px}
+.chain-wave[role=slider]~.probe-readings span:before{content:attr(data-label);font:400 12px/1.5 "PingFang SC","Microsoft YaHei",sans-serif;display:block;color:#c7d5d6;margin-bottom:2px}
+.chain-wave[role=slider]~.probe-readings #probeMode:before{content:"拖动游标"}
+.chain-wave[role=slider]~.probe-readings #probeBefore{color:var(--orange)}
+#probeAfter,.chain-wave[role=img]~.probe-readings #probeBefore{color:var(--accent)}
+.chain-wave[role=img]~.probe-readings{font-size:14px}
+.chain-controls p{margin-bottom:12px}
+.chain-controls #noiseLevel{margin-top:2px}
+#bypass,.switch button{min-height:40px}
+.switch button[aria-checked=true] b{justify-content:flex-start}
+.switch b:before,#bypass i:after{height:17px}
+.switch button[aria-checked=true] b:before,#bypass[aria-checked=true] i:after{transform:translateX(18px)}
+.chain-tabs button{min-height:32px}
+.pager button{width:40px;height:38px}
+.all-labs{min-height:40px}
+.rail-heading,.route-title h2{letter-spacing:.03em}
+.book-nav a{min-height:44px}
+aside.show-labs .book-nav{gap:1px;margin-block:8px 16px}
+aside.show-labs .book-nav a{min-height:36px;padding-block:6px}
+.next-task{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;background:var(--coal);color:#f9fcfa;border-radius:8px;margin-bottom:20px}
+.next-task small{display:block;color:#bbd4d3;font-size:13px}
+.next-task strong{display:block;font-size:19px;line-height:1.5;margin-top:4px}
+.next-task span{color:#7ee4cc;white-space:nowrap;font-size:14px}
+.next-task:hover{color:#fff;background:#1e383f}
+.path-table h2{line-height:1.6}
+.path-link{line-height:1.7}
+.measurement-tools{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:auto;border-top:1px solid var(--line)}
+.measurement-tools button,#reference summary,#reset{font-size:13px;min-height:40px;color:#3c5a58;font-weight:600;cursor:pointer}
+.measurement-tools button{text-decoration:underline;text-underline-offset:4px;text-decoration-color:#9ba8a4}
+#pin[aria-pressed=true]{color:var(--brand)}
+#reference summary{padding-block:6px}
+#reference p{font-size:13px;line-height:1.75;color:var(--muted);margin-bottom:12px}
+#metrics{margin-top:0;border:0;padding-top:0}
+#metrics.comparing{gap:8px;grid-template-columns:1fr}
+#metrics.comparing div{display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:1px 6px}
+#metrics.comparing dt{grid-row:span 2}
+#metrics.comparing dd{font-size:15px;text-align:right}
+#metrics.comparing .changed{color:var(--brand)}
+#metrics.comparing small{font-size:12px;font-weight:400;color:#526364}
+#metrics.comparing .prior{font-weight:400;color:#526364;font-size:13px}
+.readout{align-items:flex-start}
+.readout h2{line-height:1.85}
+.graph .trace.out{filter:none}
+.section-nav{flex-wrap:wrap;row-gap:0}
+.section-nav a,.cb-book .cb-go,.segments button{min-height:40px}
+#drawer .book-nav a,#drawer .mobile-route a{min-height:44px}
+#drawerBody article button,#export{min-height:40px}
+footer{flex-wrap:wrap;gap:8px 20px}
+footer span{margin-right:auto}
+footer a{padding-block:8px;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:990px){
+ html{scroll-padding-top:64px}
+ .course-rail{position:sticky;top:0;z-index:3;padding:6px 0;background:var(--paper);border-bottom:1px solid var(--line)}
+ #mobileMenu,.pager button{min-height:40px}
+ .layout{padding-top:4px}
+}
+@media(max-width:740px){
+ .course-head,.lesson-head{margin:12px 0 16px}
+ .course-head h1,.lesson-head h1{font-size:clamp(23px,5.9vw,28px)}
+ .quick-labs{padding:0;gap:12px;border-bottom:1px solid var(--line)}
+ .quick-labs a{background:none;border:none;min-height:40px;flex:auto;gap:4px;padding:4px 0}
+ .signal-route button small{font-size:10px;top:6px;left:6px}
+ .chain-figure .chain-wave{height:clamp(153px,40vw,202px)}
+ .chain-figure{padding-block:12px}
+ .signal-route button{padding-block:7px;gap:4px}
+ .probe-readings{font-size:14px;padding-top:6px;margin-top:8px}
+ .chain-wave[role=img]~.probe-readings{font-size:13px}
+ .chain-wave[role=img]~.probe-readings #probeMode{width:100%}
+ .chain-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:20px;padding:12px 16px 16px}
+ .chain-controls header,.chain-controls p,#explore{grid-column:1/-1}
+ .chain-controls header{order:2;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+ .chain-controls p{order:3;margin-bottom:4px}
+ #explore{order:4}
+ .chain-controls:has(#bypass[hidden]){grid-template-columns:1fr}
+ .chain-controls #bypass{grid-column:2;grid-row:1/3;margin:0;display:flex;flex-direction:column;gap:4px;border:0;padding:0;justify-content:start;font-size:13px}
+ .chain-status{display:none}
+ .chain-controls #noiseLevel{grid-column:1;margin-block:0;height:34px}
+ .chain-controls .mix-row{margin:0;min-height:22px}
+ .next-task{padding:14px 16px;gap:8px}
+ .next-task strong{font-size:16px}
+ .next-task span{font-size:13px}
+ #metrics.comparing div{grid-template-columns:1fr minmax(30%,auto) minmax(30%,auto);column-gap:14px;border-bottom:1px solid var(--line);padding-bottom:6px}
+ #metrics.comparing dt{grid-row:auto}
+ #metrics.comparing dd small{display:block}
+ #metrics.comparing dd{font-size:14px}
+ #metrics.comparing dd.prior{font-size:13px}
+ .slider input[type=range]{height:34px}
+ .harm-presets button,#partials button{min-height:40px}
+ .chain-read,.cb-book .cb-hint{line-height:1.75}
+ #drawerBody textarea{font-size:16px}
+ .cb-book .cb-range input[type=range],.rc-bench .rc-range input,.fp-lab input[type=range]{height:36px}
+ .rc-bench .rc-jumps button,.rc-bench .rc-freq button,.fp-lab button{min-height:40px}
+}
+@media(min-width:621px) and (max-width:1150px){
+ .signal-route button small{top:5px;left:5px;font-size:10px}
+ .signal-route svg{width:34px;height:26px}
+}
+@media(max-width:370px){
+ .chain-controls{padding-inline:12px;column-gap:12px}
+ .probe-readings,#probeMode,.chain-wave[role=img]~.probe-readings{font-size:12px}
+ .chain-axis{font-size:11px}
+ .section-nav{justify-content:space-between;gap:4px}
+ #metrics.comparing div{grid-template-columns:1fr 1fr}
+ #metrics.comparing dt{grid-column:1/-1}
+ #metrics.comparing dd{text-align:left}
+ .pager button{width:36px}
+}
+/* 数值、曲线随输入即时更新。过渡仅作用于按压反馈，快速反向可从中间位置继续。 */
+@media(prefers-reduced-motion:no-preference){
+ .switch b:before,#bypass i:after{transition:transform 230ms cubic-bezier(.2,.84,.34,1.22)}
+ .switch b,#bypass i{transition:background-color 160ms ease}
+ .signal-route button,.book-nav a,.path-table a,.chain-tabs button,.primary,#turnPage,.pager button,
+ #options button,.cb-keys button,.rc-presets button,#partials button,.fp-options button,.segments button{
+   transition:background-color 150ms ease,color 150ms ease,border-color 150ms ease,transform 180ms ease-out
+ }
+ .signal-route button:active,.pager button:active,.primary:active,.cb-keys button:active,#partials button:active{transform:scale(.97);transition-duration:60ms}
+ dialog[open],details[open]>p{animation:hardware-in 180ms ease-out}
+ @keyframes hardware-in{from{transform:translateY(6px);opacity:.45}to{transform:translateY(0);opacity:1}}
 }

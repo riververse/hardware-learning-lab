@@ -8,7 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%23d64c26' stroke-width='3' d='M1 10Q7 4 16 8T31 6M1 17Q7 11 16 15T31 13M1 24Q7 18 16 22T31 20'/%3E%3C/svg%3E">
   <meta name="theme-color" content="#f9f8f4">
   <link rel="stylesheet" href="circuit-lab.css?v=3">
-  <link rel="stylesheet" href="course.css?v=3">
+  <link rel="stylesheet" href="course.css?v=4">
   <link rel="stylesheet" href="rc-bench.css?v=3">
   <link rel="stylesheet" href="component-book.css?v=3">
   <link rel="stylesheet" href="first-problem.css?v=3">
@@ -16,11 +16,11 @@
   <script defer src="rc-bench.js?v=3"></script>
   <script defer src="component-book.js?v=3"></script>
   <script defer src="first-problem.js?v=3"></script>
-  <script defer src="course.js?v=3"></script>
+  <script defer src="course.js?v=4"></script>
   <script defer src="circuit-models.js?v=3"></script>
   <script defer src="circuit-diagrams.js?v=3"></script>
   <script defer src="circuit-plots.js?v=3"></script>
-  <script defer src="circuit-lab.js?v=3"></script>
+  <script defer src="circuit-lab.js?v=4"></script>
 </head>
 <body>
   <a class="skip" href="#lesson">跳到正文</a>
@@ -58,7 +58,7 @@
           <button id="next" aria-label="下一节" title="下一节"><i data-icon="right"></i></button>
         </div>
       </div>
-      <nav class="quick-labs" aria-label="直达实验"><a href="#rc"><i data-icon="sliders"></i>RC 滤波实验</a><a href="#harmonics"><i data-icon="wave"></i>方波与谐波合成</a></nav>
+      <nav class="quick-labs" aria-label="直达实验"><a href="#rc">RC 滤波</a><a href="#harmonics">谐波合成</a><a href="#path">9 项实验 <i data-icon="arrow"></i></a></nav>
       <div id="book">
         <header class="course-head"><h1 id="chapterTitle"></h1><p id="chapterIntro"></p></header>
         <div id="pages"></div>
@@ -78,7 +78,12 @@
         <div class="panel">
           <div class="panelTitle"><h2><i data-icon="sliders"></i>实验参数</h2><button id="reset"><i data-icon="reset"></i>重置</button></div>
           <div id="params"></div>
+          <div class="measurement-tools">
+            <button id="pin" aria-pressed="false">设为对照</button>
+            <button id="recall" hidden>还原对照参数</button>
+          </div>
           <dl id="metrics"></dl>
+          <details id="reference" hidden><summary>查看对照参数</summary><p></p></details>
           <button id="record" class="primary"><i data-icon="bookmark"></i>记录这次实验</button>
         </div>
         <div class="readout"><i data-icon="bulb"></i><h2>观察</h2><p id="insight"></p></div>
@@ -105,7 +110,7 @@
         <button id="continue"></button>
       </section>
       </div>
-      <footer><span>理想化教学模型，读数为计算值。学习记录只存在当前浏览器。</span><a href="https://github.com/riververse/hardware-learning-lab">硬件站源代码 ↗</a></footer>
+      <footer><span>教学模型使用计算值，学习记录保存在当前浏览器。</span><a href="https://riververse.github.io/signal-learning-lab/start/" class="back-home">返回江河奔涌</a><a href="https://github.com/riververse/hardware-learning-lab">硬件站源代码 ↗</a></footer>
     </main>
   </div>
   <dialog id="drawer" aria-labelledby="drawerTitle">

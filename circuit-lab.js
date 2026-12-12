@@ -48,6 +48,9 @@
     renderNav();
   }
   const state=Object.fromEntries(lessons.map(({id})=>[id,{...models[id].defaults}]));
+  // 每一项实验独立保留一个对照，只存在本页内存中。与持久化的实验记录分开，
+  // 使得回看旧记录或更换拓扑时仍能回到之前的参数，不写入历史记录。
+  const references=new Map();
   let page,lesson,model,params,answer,feedback,recordData;
   const charts=[0,1].map(i=>CircuitPlots.mount($('plot'+i),i,icon,count=>setParam('count',count)));
   function renderNav(){
@@ -110,7 +113,19 @@
       summary.push('参与合成 '+(m.plots[1].values.map((v,i)=>v?String(2*i+1):'').filter(Boolean).join('、')||'无'));
     }
     charts.forEach((render,i)=>render(m.plots[i]));
-    $('metrics').innerHTML=m.metrics.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('');
+    const reference=references.get(lesson.id);
+    if(reference){
+      // 例如切换电容/电感后“稳态电压”会改为“稳态电流”，不能按位置硬配。
+      const live=new Map(m.metrics),prior=reference.metrics;
+      const keys=new Set([...live.keys(),...prior.keys()]);
+      $('metrics').innerHTML=Array.from(keys,key=>{
+        const different=live.get(key)!==prior.get(key);
+        return '<div><dt>'+key+'</dt><dd class="'+(different?'changed':'')+'"><small>当前</small> '+(live.get(key)??'—')+
+          '</dd><dd class="prior"><small>对照</small> '+(prior.get(key)??'—')+'</dd></div>';
+      }).join('');
+    }else{
+      $('metrics').innerHTML=m.metrics.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('');
+    }
     $('insight').textContent=m.insight;
     $('diagram').innerHTML=circuitDiagram(lesson.id,params);
     recordData={id:lesson.id,params:{...params},setup:summary.join(' · '),values:m.metrics.map(row=>row.join(' ')).join(' · ')};
@@ -125,6 +140,25 @@
     setParam(key,btn.getAttribute('role')==='switch'?1-params[key]:Number(btn.value));
   });
   $('reset').onclick=()=>{Object.assign(params,model.defaults);refresh();};
+  function syncReference(){
+    const ref=references.get(lesson.id);
+    $('pin').setAttribute('aria-pressed',String(!!ref));
+    $('pin').textContent=ref?'清除对照':'设为对照';
+    $('pin').title=ref?'只清除本节的临时对照，保留当前参数':'保留当前读数，调节参数后查看差异。刷新页面会清除对照。';
+    $('recall').hidden=$('reference').hidden=!ref;
+    $('reference').open=false;
+    $('reference').querySelector('p').textContent=ref?.setup||'';
+    $('metrics').classList.toggle('comparing',!!ref);
+  }
+  $('pin').onclick=()=>{
+    if(references.has(lesson.id))references.delete(lesson.id);
+    else references.set(lesson.id,{...recordData,metrics:new Map(model.solve(params).metrics)});
+    syncReference();refresh();
+  };
+  $('recall').onclick=()=>{
+    const ref=references.get(lesson.id);
+    if(ref){Object.assign(params,ref.params);refresh();}
+  };
 
   function quiz(){
     const q=lesson.quiz;
@@ -156,7 +190,7 @@
     $('tip').textContent=tips[index];
     $('params').innerHTML=model.controls.map(control).join('');
     $('continue').innerHTML=index===8?'回到学习路线'+icon('list'):'下一节　'+models[lessons[index+1].id].name+icon('arrow');
-    renderNav();refresh();quiz();
+    renderNav();syncReference();refresh();quiz();
   }
 
   // 八章课程与既有九个专项实验共用一套地址。第五章直接使用谐波实验，
@@ -211,6 +245,7 @@
     const labIndex=lessons.findIndex(l=>l.id===key);
     const index=key==='harmonics'&&part==='lab'?-1:chapters.findIndex(([id])=>id===key);
     chapterIndex=index<0&&labIndex<0?0:index;
+    const priorID=currentID;
     currentID=chapterIndex>=0?chapters[chapterIndex][0]:key;
     activeLab=labIndex>=0;
     document.querySelector('.quick-labs').hidden=currentID!=='chain';
@@ -247,6 +282,18 @@
       $('turnPage').innerHTML=(next?'下一章　'+next[1]:'回到九阶段学习路线')+icon('arrow');
     }
     renderNav();
+    // 低矮桌面屏上，专项实验列表可能超出侧栏。局部滚动，避免正文被一起拖走。
+    const selected=$('aside').querySelector('a[aria-current]');
+    if(selected&&$('aside').clientHeight){
+      const nav=$('aside').getBoundingClientRect(),row=selected.getBoundingClientRect();
+      if(row.bottom>nav.bottom-12)$('aside').scrollTop+=row.bottom-nav.bottom+12;
+      else if(row.top<nav.top+12)$('aside').scrollTop-=nav.top-row.top+12;
+    }
+    if(priorID!==currentID&&matchMedia('(prefers-reduced-motion: no-preference)').matches){
+      const heading=document.querySelector(activeLab?'.lesson-head':'.course-head');
+      heading.animate?.([{opacity:.65,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],
+        {duration:200,easing:'ease-out'});
+    }
     if(activeLab&&['principle','practice','test'].includes(section))$(section).scrollIntoView();
     else if(key==='lesson')$('lesson').focus();
     else window.scrollTo(0,0);
@@ -353,8 +400,9 @@
     });
   }
   $('notebook').onclick=()=>notebook();
-  if(location.hostname==='127.0.0.1'&&location.port==='8317'){
-    document.querySelector('.brand').href='../signal-learning-lab/start/';
+  if(location.protocol!=='file:'&&location.pathname.startsWith('/hardware-learning-lab/')){
+    // 在线部署与整站预览使用同级路径，直接打开本地 HTML 时使用公开网址。
+    document.querySelectorAll('.brand,.back-home').forEach(a=>a.href='/signal-learning-lab/start/');
   }
   readURL();
 })();
