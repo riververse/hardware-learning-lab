@@ -52,7 +52,9 @@
       y=n=>y1-(n-min)/(max-min)*(y1-y0);
       const clip='limits-'+index;
       let s='<defs><clipPath id="'+clip+'"><rect x="'+x0+'" y="'+y0+'" width="'+(x1-x0)+'" height="'+(y1-y0)+'"/></clipPath>'+
-        '<linearGradient id="fill-'+index+'" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#2870b8" stop-opacity=".11"/><stop offset="1" stop-color="#2870b8" stop-opacity=".035"/></linearGradient></defs>';
+        '<linearGradient id="fill-'+index+'" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#53edc9" stop-opacity=".13"/><stop offset="1" stop-color="#53edc9" stop-opacity=".05"/></linearGradient>'+
+        '<linearGradient id="bar-'+index+'" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#69f4d2"/><stop offset="1" stop-color="#25bda1"/></linearGradient></defs>'+
+        '<rect class="frame" x="'+x0+'" y="'+y0+'" width="'+(x1-x0)+'" height="'+(y1-y0)+'"/>';
       const ny=d.selectable?3:mid?6:4;
       const prec=max-min<.2?3:2;
       for(let j=0;j<=ny;j++){
@@ -73,7 +75,7 @@
             s+='<rect class="ghost" x="'+(xx-width/2)+'" y="'+yy+'" width="'+width+'" height="'+(y1-yy)+'" rx="2"/>';
             s+=path('M'+(xx-width/2-1)+' '+yy+'h'+(width+2),'amp');
           }
-          if(v>0)s+='<rect class="column" x="'+(xx-width/2)+'" y="'+y(v)+'" width="'+width+'" height="'+(y1-y(v))+'" rx="2"/>';
+          if(v>0)s+='<rect class="column" fill="url(#bar-'+index+')" x="'+(xx-width/2)+'" y="'+y(v)+'" width="'+width+'" height="'+(y1-y(v))+'" rx="2"/>';
           if(!d.base||(!small&&j<d.count))s+=text(xx,y(v)-6,round(v,d.base?2:1),'middle','bar-val');
           s+=text(xx,y1+17,d.labels[j],'middle',d.selectable&&j<d.count?'kept':'');
         });

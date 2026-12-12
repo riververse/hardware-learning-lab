@@ -4,7 +4,7 @@
  */
 globalThis.circuitDiagram = (() => {
   'use strict';
-  const ink = '#193851', input = '#be5720', out = '#08786f', quiet = '#657789';
+  const ink = '#253f38', input = '#a95711', out = '#087365', quiet = '#586962';
   const wire = (d, color = ink, width = 1.8) =>
     `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" />`;
   const dot = (x, y, color = ink, radius = 3, open = false) =>
@@ -199,6 +199,6 @@ globalThis.circuitDiagram = (() => {
   return function circuitDiagram(id, p = {}) {
     if (!Object.prototype.hasOwnProperty.call(circuits, id)) return '';
     const [title, draw] = circuits[id];
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" width="100%" role="img" aria-label="${title}" style="display:block;height:auto;background:white" stroke-linejoin="round" stroke-linecap="round" font-family="Arial, Microsoft YaHei, PingFang SC, sans-serif"><title>${title}</title>${draw(p)}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 180" width="100%" role="img" aria-label="${title}" style="display:block;height:auto" stroke-linejoin="round" stroke-linecap="round" font-family="Arial, Microsoft YaHei, PingFang SC, sans-serif"><title>${title}</title>${draw(p)}</svg>`;
   };
 })();
