@@ -62,3 +62,7 @@
 ## 进一步探索
 
 [PhET 的傅里叶互动实验](https://phet.colorado.edu/en/simulations/fourier-making-waves)可继续探索谐波和合成波的对应关系。[All About Circuits 的低通滤波章节](https://www.allaboutcircuits.com/textbook/alternating-current/chpt-8/low-pass-filters/)可对照 RC、RL 电路和频响，继续分析负载影响。[ADI 的滤波器设计示例](https://www.analog.com/en/resources/analog-dialogue/studentzone/studentzone-october-2017.html)展示了如何从指标过渡到真实器件的选择。
+
+## 江河奔涌首页的最近更新
+
+在本站发布或修订实验时同步更新 `updates.json`。每条记录的 `id` 使用本站已有的锚点，省略 #，`date` 用实际发布日期，`title` 写成读者能试的操作，`keywords` 用于首页搜索。同一个入口保留最新一条。总首页按日期取前三条，读取失败时仍可使用原有入口。
