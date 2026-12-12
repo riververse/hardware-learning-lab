@@ -82,20 +82,22 @@ globalThis.circuitDiagram = (() => {
   // 选取首两项和末项，省略号代表中间的奇次分量。各正弦波共用幅度标尺。
   function harmonics(p) {
     const count = p.count || 1;
-    const rows = count === 1 ? [[1, 86]] : count === 2 ? [[1, 52], [3, 120]] :
-      [[1, 35], [3, 83], [2*count-1, 137]];
+    const selected=Array.from({length:count},(_,i)=>2*i+1).filter((_,i)=>!(p.mute&(1<<i)));
+    const len=selected.length;
+    const rows=len<2?[[selected[0]||0,86]]:len===2?[[selected[0],52],[selected[1],120]]:
+      [[selected[0],35],[selected[1],83],[selected[len-1],137]];
     let drawing = '';
     for (const [n, y] of rows) {
       const trace = Array.from({length: 241}, (_, i) => {
-        const v = 17 * Math.sin(2 * Math.PI * n * i / 240) / n;
+        const v = !n?0:17 * Math.sin(2 * Math.PI * n * i / 240) / n;
         return (i ? 'L' : 'M') + (40+i/4) + ' ' + (y-v).toFixed(2);
       }).join('');
-      drawing += label(33, y + 5, (n === 1 ? '' : n) + 'f', input, 14, 'end') +
+      drawing += label(33, y + 5, n===0?'0 V':(n === 1 ? '' : n) + 'f', input, 14, 'end') +
         wire(trace, input, 1.7) + wire(`M100 ${y}L141 86`);
     }
-    if (count > 3) drawing += label(64, 116, '⋮', quiet, 18);
+    if (len > 3) drawing += label(64, 116, '⋮', quiet, 18);
     drawing += dot(141, 86, ink, 20, true) + label(141, 93, 'Σ', ink, 21) +
-      label(154, 136, count + ' 项叠加', quiet, 13);
+      label(154, 136, len + ' 项叠加', quiet, 13);
     if (p.filter) {
       drawing += across('R', 161, 261, 86) + label(211, 68, 'R') +
         vertical('C', 261, 86, 136) + label(289, 116, 'C') + dot(261, 86) + earth(261, 136);

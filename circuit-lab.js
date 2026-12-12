@@ -37,8 +37,9 @@
   try{
     const data=JSON.parse(localStorage.getItem(storageKey));
     if(data&&Array.isArray(data.passed)&&Array.isArray(data.notes)){
+      saved.solved=data.solved===true;
       saved.passed=lessons.filter(l=>data.passed.includes(l.id)).map(l=>l.id);
-      saved.notes=data.notes.filter(n=>n&&Object.hasOwn(models,n.id)&&n.params&&typeof n.note==='string');
+      saved.notes=data.notes.filter(n=>n&&(n.id==="rc"||Object.hasOwn(models,n.id))&&n.params&&typeof n.note==='string');
     }
   }catch{available=false;}
   function persist(){
@@ -50,17 +51,18 @@
   let page,lesson,model,params,answer,feedback,recordData;
   const charts=[0,1].map(i=>CircuitPlots.mount($('plot'+i),i,icon,count=>setParam('count',count)));
   function renderNav(){
+    $('chapters').innerHTML=chapterLinks();
     const done=saved.passed.length;
-    $('progressText').textContent=done+' / 9';
-    $('progress').innerHTML=lessons.map((l,i)=>'<span class="'+(saved.passed.includes(l.id)?'passed':i===page?'current':'')+'"></span>').join('');
+    $('progressText').textContent='已答对 '+done+' / 9';
+    $('progress').innerHTML=lessons.map((l,i)=>'<span class="'+(saved.passed.includes(l.id)?'passed':activeLab&&i===page?'current':'')+'"></span>').join('');
     $('route').innerHTML=lessons.map(({id},i)=>{
       const passed=saved.passed.includes(id);
-      return '<a href="#'+id+'" data-page="'+i+'" '+(i===page?'aria-current="step"':'')+'><span class="num '+(passed?'passed':'')+'">'+
-        (passed?icon('check')+'<span class="sr">已答对</span>':num(i))+'</span>'+models[id].name+(i===page?icon('right'):'')+'</a>';
+      return '<a href="#'+asExperiment(id)+'" data-page="'+i+'" '+(activeLab&&i===page?'aria-current="step"':'')+'><span class="num '+(passed?'passed':'')+'">'+
+        (passed?icon('check')+'<span class="sr">已答对</span>':num(i))+'</span>'+models[id].name+(activeLab&&i===page?icon('right'):'')+'</a>';
     }).join('');
     $('n-count').hidden=!saved.notes.length;
     $('n-count').textContent=saved.notes.length;
-    $('test-state').textContent=(saved.passed.includes(lesson.id)?'本节已答对':'答对后记入本机进度')+(!available?' · 仅本次有效':'');
+    $('test-state').textContent=(saved.passed.includes(lesson?.id)?'本节已答对':'答对后记入本机进度')+(!available?' · 仅本次有效':'');
   }
   function control(c,i){
     const label='<span>'+c.label+'</span>';
@@ -103,13 +105,17 @@
       if(val&&c.label!=='典型 Q 值')summary.push(c.label+' '+val);
     });
     const m=model.solve(params);
+    if(lesson.id==='harmonics'){
+      harmonicsView(params,m);
+      summary.push('参与合成 '+(m.plots[1].values.map((v,i)=>v?String(2*i+1):'').filter(Boolean).join('、')||'无'));
+    }
     charts.forEach((render,i)=>render(m.plots[i]));
     $('metrics').innerHTML=m.metrics.map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+v+'</dd></div>').join('');
     $('insight').textContent=m.insight;
     $('diagram').innerHTML=circuitDiagram(lesson.id,params);
     recordData={id:lesson.id,params:{...params},setup:summary.join(' · '),values:m.metrics.map(row=>row.join(' ')).join(' · ')};
   }
-  function setParam(key,value){params[key]=value;refresh();}
+  function setParam(key,value){if(key==='count')params.mute=0;params[key]=value;refresh();}
   $('params').addEventListener('input',e=>{
     if(e.target.tagName==='INPUT')setParam(e.target.dataset.param,Number(e.target.value));
   });
@@ -142,11 +148,6 @@
   function show(index){
     page=index;lesson=lessons[page];model=models[lesson.id];params=state[lesson.id];
     document.title=model.name+' · 硬件学习实验室 · RIVER';
-    for(const a of document.querySelectorAll('.section-nav a,.back,.topic-link')){
-      a.href='#'+lesson.id+'/'+a.hash.split('/').pop().replace('#','');
-    }
-    $('lessonIndex').textContent='实验 '+num(index);
-    $('category').textContent=model.name;
     $('question').textContent=lesson.title;
     $('lead').textContent=lesson.intro;
     $('idea').textContent=lesson.idea;
@@ -154,45 +155,128 @@
     $('exercise').textContent=lesson.practice;
     $('tip').textContent=tips[index];
     $('params').innerHTML=model.controls.map(control).join('');
-    $('prev').disabled=index===0;
-    $('next').disabled=index===lessons.length-1;
     $('continue').innerHTML=index===8?'回到学习路线'+icon('list'):'下一节　'+models[lessons[index+1].id].name+icon('arrow');
     renderNav();refresh();quiz();
   }
 
-  // 深链接始终包含课程 id，防止刷新“动手验证”等锚点后退回默认实验。
+  // 八章课程与既有九个专项实验共用一套地址。第五章直接使用谐波实验，
+  // 第七章列出全部专项。保留旧地址、作答记录和书签里的实验参数。
   const drawer=$('drawer');
+  const {chapters,pathTable,signalChain,harmonicPanel}=HardwareCourse;
+  const pages=new Map();
+  let currentID,chapterIndex,rcAPI,activeLab=false;
+  const harmonicsView=harmonicPanel($('harmonicActions'),$('harmonicStudy'),delta=>{
+    Object.assign(state.harmonics,delta);
+    refresh();
+  });
+  function chapterLinks(){
+    return chapters.map(([id,name],index)=>{
+      const active=index===chapterIndex;
+      const solved=index===7&&saved.solved;
+      return '<a href="#'+id+'" '+(active?'aria-current="page"':'')+'><span>'+num(index)+'</span>'+name+(solved?icon('check'):'')+'</a>';
+    }).join('');
+  }
+  function mountChapter(id){
+    if(!pages.has(id)){
+      const root=document.createElement('div');
+      root.className='book-page';
+      root.dataset.chapter=id;
+      $('pages').append(root);
+      pages.set(id,root);
+      switch(id){
+        case 'chain':signalChain(root);break;
+        case 'components':mountComponents(root);break;
+        case 'basics':mountBasics(root);break;
+        case 'rc':rcAPI=mountRC(root);break;
+        case 'board':mountBoard(root);break;
+        case 'problem':mountProblem(root);break;
+      }
+    }
+    for(const [key,node] of pages)node.hidden=id!==key;
+    if(id==='path')pathTable(pages.get(id),saved.passed,saved.solved);
+  }
+  $('pages').addEventListener('problem-solved',()=>{
+    saved.solved=true;persist();
+  });
+  // 谐波合成既是第五章，也是专项 03。由专项进入时保持专项的前后顺序。
+  function asExperiment(id){return id==='harmonics'?'harmonics/lab':id;}
+  function adjacent(dir){
+    if(chapterIndex>=0)return chapters[chapterIndex+dir]?.[0];
+    const target=page+dir;
+    return asExperiment(lessons[target]?.id)||'path';
+  }
   function readURL(){
-    const [id,section]=location.hash.slice(1).split('/');
-    let index=lessons.findIndex(l=>l.id===id);
-    if(index<0)index=2;
-    if(page!==index)show(index);
-    if(['principle','practice','test'].includes(section))$(section).scrollIntoView();
+    const [key,part,sub]=location.hash.slice(1).split('/');
+    const section=part==='lab'?sub:part;
+    const labIndex=lessons.findIndex(l=>l.id===key);
+    const index=key==='harmonics'&&part==='lab'?-1:chapters.findIndex(([id])=>id===key);
+    chapterIndex=index<0&&labIndex<0?0:index;
+    currentID=chapterIndex>=0?chapters[chapterIndex][0]:key;
+    activeLab=labIndex>=0;
+    document.querySelector('.quick-labs').hidden=currentID!=='chain';
+    const chapter=chapters[chapterIndex];
+    drawer.close();
+    $('book').hidden=activeLab;
+    $('labs').hidden=!activeLab;
+    $('aside').classList.toggle('show-labs',chapterIndex<0);
+    $('route').hidden=chapterIndex>=0;
+    $('chapterTag').innerHTML=chapter?'<b>第 '+num(chapterIndex)+' 章</b><span>'+chapter[1]+'</span>':'<a href="#path">专项实验</a><b>'+num(labIndex)+' / 09</b><span>'+models[currentID].name+'</span>';
+    $('prev').disabled=!adjacent(-1);
+    $('next').disabled=!adjacent(1);
+    $('rc-save').hidden=currentID!=='rc';
+    if(activeLab){
+      const isHarmonic=currentID==='harmonics';
+      $('harmonicActions').hidden=$('harmonicStudy').hidden=!isHarmonic;
+      if(page!==labIndex)show(labIndex);
+      else document.title=model.name+' · 硬件学习实验室 · RIVER';
+      const base=chapterIndex>=0?currentID:asExperiment(currentID);
+      for(const a of document.querySelectorAll('.section-nav a')){
+        a.href='#'+base+'/'+a.hash.split('/').pop().replace('#','');
+      }
+      if(isHarmonic){
+        $('lead').textContent=chapters[4][3];
+        $('continue').innerHTML=(chapterIndex>=0?'第 06 章　读懂学习板原理图':'下一节　阻抗与交流分压')+icon('arrow');
+      }
+    }else{
+      document.title=chapter[1]+' · 硬件学习实验室 · RIVER';
+      $('chapterTitle').textContent=chapter[2];
+      $('chapterIntro').textContent=chapter[3];
+      mountChapter(currentID);
+      const next=chapters[chapterIndex+1];
+      $('turnPage').href='#'+(next?next[0]:'path');
+      $('turnPage').innerHTML=(next?'下一章　'+next[1]:'回到九阶段学习路线')+icon('arrow');
+    }
+    renderNav();
+    if(activeLab&&['principle','practice','test'].includes(section))$(section).scrollIntoView();
+    else if(key==='lesson')$('lesson').focus();
     else window.scrollTo(0,0);
   }
-  function go(i,section){
+  function jump(id){
+    if(!id)return;
     drawer.close();
-    const hash='#'+lessons[i].id+(section?'/'+section:'');
-    if(location.hash===hash)readURL();
-    else location.hash=hash;
+    if(location.hash==='#'+id)readURL();
+    else location.hash=id;
   }
   window.addEventListener('hashchange',readURL);
   document.addEventListener('click',e=>{
-    const link=e.target.closest('[data-page]');
+    const link=e.target.closest('a[href^="#"]');
     if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
-    e.preventDefault();
-    go(+link.dataset.page);
+    if(link.classList.contains('skip')){e.preventDefault();$('lesson').focus();return;}
+    if(link.closest('#drawer'))drawer.close();
+    if(link.hash===location.hash){e.preventDefault();readURL();}
   });
-  $('prev').onclick=()=>go(page-1);
-  $('next').onclick=()=>go(page+1);
-  $('continue').onclick=()=>page===8?routeDialog():go(page+1);
+  $('prev').onclick=()=>jump(adjacent(-1));
+  $('next').onclick=()=>jump(adjacent(1));
+  $('continue').onclick=()=>jump(adjacent(1)||'path');
   function open(title,content){
     $('drawerTitle').textContent=title;
     $('drawerBody').innerHTML=content;
     if(!drawer.open)drawer.showModal();
     drawer.scrollTop=0;
   }
-  function routeDialog(){open('学习路线 · '+saved.passed.length+' / 9','<nav class="mobile-route">'+$('route').innerHTML+'</nav>');}
+  function routeDialog(){
+    open('课程目录','<nav class="book-nav">'+chapterLinks()+'</nav><h3 class="dialog-labs">专项实验 · 自测 '+saved.passed.length+' / 9</h3><nav class="mobile-route">'+$('route').innerHTML+'</nav>');
+  }
   $('mobileMenu').onclick=routeDialog;
   $('close').onclick=()=>drawer.close();
   drawer.addEventListener('click',e=>{
@@ -203,7 +287,7 @@
   });
   // 笔记正文和本机读到的字符串只写入 textContent，导出为纯文本。
   const dateStr=n=>new Date(n.at).toLocaleString('zh-CN',{hour12:false});
-  const entryName=n=>models[n.id].name;
+  const entryName=n=>n.id==='rc'?'RC 充放电与滤波':models[n.id].name;
   function detail(parent,record){
     const h=document.createElement('h3');h.textContent=entryName(record);parent.append(h);
     for(const value of [record.setup,record.values,record.note]){
@@ -211,13 +295,14 @@
       const p=document.createElement('p');p.textContent=value;parent.append(p);
     }
   }
-  $('record').onclick=()=>{
+  $('record').onclick=$('rc-save').onclick=()=>{
+    const snapshot=currentID==='rc'?{id:'rc',...rcAPI.snapshot()}:recordData;
     open('记录这次实验','<div class="detail"></div><label for="note">我的观察（选填）</label>'+
       '<textarea id="note" rows="4" maxlength="1200" placeholder="改变了哪个参数？波形和预测有什么不同？"></textarea>'+
       '<button class="primary" id="save">保存参数与读数</button>');
-    detail(drawer.querySelector('.detail'),recordData);
+    detail(drawer.querySelector('.detail'),snapshot);
     $('save').onclick=()=>{
-      saved.notes.unshift({...recordData,note:$('note').value.trim(),at:Date.now()});
+      saved.notes.unshift({...snapshot,note:$('note').value.trim(),at:Date.now()});
       persist();notebook(true);
     };
   };
@@ -242,6 +327,12 @@
       const load=document.createElement('button'),remove=document.createElement('button');
       load.textContent='还原参数';remove.innerHTML=icon('trash')+'删除';
       load.onclick=()=>{
+        if(n.id==='rc'){
+          if(!rcAPI)mountChapter('rc');
+          rcAPI.restore(n.params);
+          jump('rc');
+          return;
+        }
         const index=lessons.findIndex(l=>l.id===n.id);
         const m=models[n.id],values={...m.defaults};
         for(const c of m.controls){
@@ -249,9 +340,10 @@
           if(!Number.isFinite(v))continue;
           if(c.toggle?[0,1].includes(v):c.options?(c.values||c.options.map((_,j)=>j)).includes(v):v>=c.min&&v<=c.max)values[c.key]=v;
         }
+        if(n.id==='harmonics'&&Number.isInteger(n.params.mute)&&n.params.mute>=0&&n.params.mute<1024)values.mute=n.params.mute;
         Object.assign(state[n.id],values);
         if(page===index)refresh();
-        go(index);
+        jump(n.id);
       };
       remove.onclick=()=>{
         remove.textContent='确认删除';

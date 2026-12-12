@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 require('./circuit-models.js');
 require('./circuit-lessons.js');
 const { CircuitModels: models, CircuitLessons: lessons } = globalThis;
+const {model:rc} = require('./rc-bench.js');
 const solve = (id, edits = {}) => models[id].solve({ ...models[id].defaults, ...edits });
 const near = (actual, expected, tol = 1e-8) =>
   assert.ok(Math.abs(actual - expected) <= tol, actual + ' 与预期 ' + expected + ' 不符');
@@ -61,6 +62,26 @@ for (const lesson of lessons) {
   }
 }
 
+// 第四章使用 1 V 峰峰值。检查学习板两档电容、跨边沿连续性、相位和瞬时电流。
+for(const c of [10,100]){
+  const square=rc({wave:'square',f:500,r:15.8,c});
+  near(square.tau,c===10?.000158:.00158);
+  near(square.fc,c===10?1007.3098:100.731,.0001);
+  for(const t of [.5,1,1.5,2]){
+    near(square.sample(t).vc,square.sample(t,true).vc);
+    near(Math.abs(square.sample(t).vin-square.sample(t,true).vin),1);
+  }
+  for(const f of [100,500,1000,10000]){
+    const sine=rc({wave:'sine',f,r:15.8,c});
+    const x=2*Math.PI*f*square.tau;
+    near(sine.sample(.25).vc,.5/(1+x*x));
+    near(sine.sample(0).vc,-.5*x/(1+x*x));
+    for(const signal of [sine,square])for(let k=0;k<=2000;k++){
+      const {vin,vr,vc,current}=signal.sample(k/1000);
+      near(vin,vr+vc);near(current,vr*1e6/15800);
+    }
+  }
+}
 // 三只 10 kΩ 接成分压器，分支电流之和等于上臂电流。开路后中点恢复到半电源。
 const divider = solve('divider');
 near(y(divider.plots[0], 1, -1), 1.1);
@@ -84,6 +105,15 @@ near(spectrum.values[0], Math.SQRT2 * 2 / Math.PI); near(y(wave, 1, 0), -2 / Mat
 assert.ok(spectrum.values.slice(1).every(v => v === 0));
 const lowPass = solve('harmonics', { filter: 1, fc: 1000 }).plots[1].values;
 near(lowPass[4] / harmonics.values[4], 1 / Math.sqrt(82));
+// 单独开关某一项时，时域、频域和“最高频率”必须使用同一批分量。
+for (const mute of [0, 1, 2, 3, 9, 15, 16, 20, 31, 341, 682, 1023]) {
+  const {plots:[scope,spec]} = solve('harmonics',{mute,count:10});
+  spec.values.forEach((v,i)=>near(v, mute & (1<<i) ? 0 : 4/(Math.PI*(2*i+1))));
+  for(const [u,v] of scope.series[1].pts){
+    near(v,spec.values.reduce((a,b,i)=>a+b*Math.sin(4*Math.PI*u*(2*i+1)),0));
+    assert.ok(v>=scope.y[0]&&v<=scope.y[1]);
+  }
+}
 
 // 直接代入理论截止频率，检查两种串联电路的电抗和电阻测点是否互补。
 for (const mode of [0, 1]) for (const probe of [0, 1]) {

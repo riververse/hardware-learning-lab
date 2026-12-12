@@ -1,0 +1,229 @@
+/** 八章课程使用稳定的锚点地址，与九个原有专项实验互相链接。 */
+(() => {
+  'use strict';
+  const chapters = [
+    ['chain','从传感器到单片机','信号是怎样被电路改变的？','一个传感器输出微弱的正弦信号，里面混着高频干扰。点选下面任意一级，看看这段信号经过它之后发生了什么。'],
+    ['components','认识 10 种元器件','每个元件对信号做了什么？','先从电阻、电容、电感和运放开始。读懂它们，再用相同的方法分析开关、限幅、比较和采样。'],
+    ['basics','电阻、电容与电感','电阻看大小，电容和电感看变化','先把导数理解成变化的速度。试着把变化方向反过来，再看电流或电压的符号。'],
+    ['rc','RC 充放电与滤波','同一组 RC，低通还是高通？','低通保留较慢的变化，高通保留较快的变化。先拖动游标，比较同一时刻电容和电阻两端的电压，再换成正弦波扫频。'],
+    ['harmonics','时域、频域与谐波','方波的棱角从哪来？','基波决定重复的节奏。频率是基波整数倍的正弦分量叫谐波。试着把 3、5、7、9 kHz 加到 1 kHz 上，再用低通滤掉一部分高频。'],
+    ['board','读懂学习板原理图','同样是电容，为什么接在这里？','读图时，先看电容的两端接在哪里、谁给它充电、谁从这里取信号。选一个位号，再预测改变电容后的结果。'],
+    ['path','九阶段学习路线','从读懂原理图到设计滤波器','每个阶段都有一项能自己验证的能力。你可以顺着学，也可以从当前最想弄清的问题进入实验。'],
+    ['problem','第一道电路练习','开关合上，电容电压会跳变吗？','从这道题出发，先学会估计时间常数，再一步步推到传递函数，给自己的滤波器选电容。']
+  ];
+  const stages = [
+    ['电压、电流、电阻、基尔霍夫定律','沿电流路径计算分压点电压，检查流入与流出是否相等。'],
+    ['电容、电感、充放电、时间常数','在接通前预测电容电压和电感电流的上升与衰减。'],
+    ['正弦波、方波、频率、相位、谐波','把时域中的波形变化对应到频域中的分量变化。'],
+    ['阻抗、容抗、感抗、交流分压','不查电路名，直接判断测点是低通还是高通。'],
+    ['RC、RL、LC、RLC 滤波器','按截止频率选无源器件，检查谐振峰和阻尼。'],
+    ['运放、负反馈、输入与输出阻抗','设计跟随器和同相放大器，检查负载与削顶。'],
+    ['传递函数、波特图、二阶滤波器','从幅频和相频曲线选定 Q，反推有源滤波器参数。'],
+    ['ADC、DAC、采样定理、混叠','解释模拟信号变成数字序列并重建时丢掉了什么。'],
+    ['噪声、接地、去耦、PCB 布局','辨认供电与回流引起的干扰，缩小高频回路并验证。']
+  ];
+  function pathTable(root,passed,solved){
+    root.innerHTML='<div class="path-table">'+stages.map(([subject,goal],i)=>{
+      const {id,title}=CircuitLessons[i];
+      return '<a href="#'+id+(id==='harmonics'?'/lab':'')+'"><span class="key-no">0'+(i+1)+'</span><div><h2>'+subject+'</h2><p>'+goal+'</p></div><div class="path-link">'+
+        (passed.includes(id)?'<b>自测已答对</b>':'')+title+' <span>↗</span></div></a>';
+    }).join('')+'</div><p class="path-foot">'+(solved?'已答对第一道练习的四个问题。':'')+'可以先用示波器观察变化，再把数学工具补上。先从时间常数出发，用微分方程描述充放电，最后再用传递函数看频率响应。</p>';
+  }
+
+  // 信号链使用可重复的两音输入，不依赖随机数。每级共用同一个物理模型。
+  // 中心偏置 1.65 V，各级用相对于偏置的交流量计算。级间忽略加载。
+  const links=[
+    ['传感器','原始信号','M3 18H8Q11 18 12 10T18 14 24 18 30 12 35 18H39','100 Hz 有用信号上可能叠加 2 kHz 干扰。用下面的滑杆改变干扰，看细小的起伏从哪里来。','谐波与频谱','harmonics'],
+    ['电阻分压','幅度减半','M1 16H7L10 10 15 22 20 10 25 22 30 10 33 16H39','两只等值电阻把交流幅度都减半。干扰也减半，有用信号与干扰的比例没有改善。','试试接入负载','divider'],
+    ['电容滤波','压低高频','M1 10H39M20 10V17M10 17H30M10 22H30M20 22V28','电容需要时间充放电。低通让 100 Hz 的起伏基本保留，叠在上面的 2 kHz 干扰变小了。','进入 RC 滤波实验','rc'],
+    ['运放放大','提高幅度','M1 11H10M1 23H10M10 3V30L33 16ZM33 16H39M14 11H20M17 8V14M14 22H20','同相放大器把交流信号放大 8 倍。它也会放大前级残留的干扰，所以先做滤波更容易观察到有用信号。','调整运放增益','opamp'],
+    ['ADC 采样','连续变离散','M2 25V20H9V14H16V6H23V12H30V21H38','模数转换器每 125 μs 取一次样，把电压量化成 0 至 4095 的整数。图中用对应电压标出采样点。','采样与混叠','sampling'],
+    ['单片机处理','四点滑动平均','M8 5H32V27H8ZM14 11H26V21H14ZM14 1V5M20 1V5M26 1V5M14 27V31M20 27V31M26 27V31M3 10H8M3 16H8M3 22H8M32 10H37M32 16H37M32 22H37','单片机对最近四次读数求平均。这里四个样本恰好覆盖干扰的一个周期，因此 2 kHz 分量大幅抵消，代价是输出有延迟。','看看采样间隔','sampling']
+  ];
+  const questions=[
+    ['输入是什么样的？','先找信号来源、直流偏置和幅度。这里是以 1.65 V 为中心的 100 Hz 正弦信号，叠加了 2 kHz 干扰。示波器用直流耦合能同时看到偏置和交流起伏。'],
+    ['经过这一级，幅度变了多少？','把探头分别接在输入和输出，记录峰峰值。若有多个频率，先拆开看。分压器把两个频率一起减半，运放又一起放大。'],
+    ['不同频率会受到相同影响吗？','把电阻分压和电容滤波两步来回切换。前者对两种频率按相同比例缩放，后者让 2 kHz 的细碎起伏比 100 Hz 的轮廓衰减得更多。'],
+    ['相位和波形发生了什么变化？','把干扰调到零，比较两条曲线向上过中线的时刻。低通除了减小幅度，也会改变相位。对单个正弦波，可用时间差除以周期再乘 360° 求相位差大小。'],
+    ['设计者为什么把它放在这里？','试着旁路电容滤波再观察运放输出。模拟滤波能在采样前压低带外干扰，减少它占用的幅度空间。采样后，已经折叠进信号频带的干扰很难再分离。']
+  ];
+  function signalChain(root){
+    root.innerHTML='<div class="signal-route" aria-label="选择一级电路">'+links.map(([name,,shape],i)=>
+      '<button data-stage="'+i+'"><svg viewBox="0 0 40 32" aria-hidden="true"><path d="'+shape+'"/></svg><span>'+name+'</span></button>'
+    ).join('')+'</div>'+
+    '<div class="chain-desk"><figure class="chain-figure"><figcaption><div class="chain-tabs" role="group" aria-label="观察方式"><button data-domain="time">时域波形</button><button data-domain="spectrum">频谱</button></div><div class="legend"><span><b class="key in"></b><span id="beforeName"></span></span><span><b class="key out"></b><span id="afterName"></span></span></div></figcaption>'+
+    '<svg class="chain-wave" role="img"></svg><div class="chain-axis"></div></figure>'+
+    '<div class="chain-controls"><header><small id="station"></small><h2 id="stationTitle"></h2></header><p id="description"></p>'+
+    '<div class="mix-row"><label for="noiseLevel">干扰峰值</label><output for="noiseLevel" id="noiseVal"></output></div>'+
+    '<input type="range" id="noiseLevel" min="0" max="70" step="5" value="40">'+
+    '<button id="bypass" role="switch" aria-label="接入 RC 低通"><span>RC 低通</span><span class="chain-status"></span><i></i></button>'+
+    '<a id="explore"></a></div></div>'+
+    '<div class="chain-read"><strong>跟着信号读图</strong><p id="chainData" aria-live="polite"></p></div>'+
+    '<section class="think"><div><h2>看原理图，先问五个问题</h2><p>先选一个测点，预测它应该出现的波形。再点开问题，对照上面的电路检查。</p></div><div>'+
+    questions.map(([q,a],i)=>'<details><summary><span>0'+(i+1)+'</span>'+q+'</summary><p>'+a+'</p></details>').join('')+'</div></section>'+
+    '<details class="chain-model"><summary>信号链的计算条件</summary><p>教学模型只画相对 1.65 V 的变化。100 Hz 有用信号峰值为 100 mV，2 kHz 正弦波用来模拟单一干扰。两只等值电阻相对偏置分压，级间假定有理想缓冲。RC 低通取 15.8 kΩ 和 33 nF，截止频率约 305 Hz，放大器交流增益为 8。12 位 ADC 满量程 3.3 V，采样率 8 kS/s。用 4095 等间隔映射两端点。滑动平均包含当前点和前三个点，图从稳态开始。</p></details>';
+    const get=id=>root.querySelector('#'+id);
+    const svg=root.querySelector('.chain-wave');
+    const buttons=Array.from(root.querySelectorAll('[data-stage]'));
+    let stage=2,enabled=true,spectrum=false;
+    const pi=Math.PI, omega=2*pi, fs=8000;
+    const fc=1/(omega*15800*33e-9);
+    function draw(){
+      const w=svg.clientWidth,h=svg.clientHeight;
+      if(!w||!h)return;
+      const noise=Number(get('noiseLevel').value);
+      const sine=(f,t,filtered=false)=>{
+        const x=filtered&&enabled?f/fc:0;
+        return Math.sin(omega*f*t-Math.atan(x))/Math.hypot(1,x);
+      };
+      const ideal=t=>100*sine(100,t);
+      const original=t=>ideal(t)+noise*sine(2000,t);
+      const divided=t=>original(t)/2;
+      const filtered=t=>50*sine(100,t,true)+noise/2*sine(2000,t,true);
+      const amplified=t=>8*filtered(t);
+      const digit=t=>Math.round((amplified(t)+1650)*4095/3300)*3300/4095-1650;
+      const average=t=>(digit(t)+digit(t-1/fs)+digit(t-2/fs)+digit(t-3/fs))/4;
+      const chain=[ideal,original,divided,filtered,amplified,digit,average];
+      const attenuation=f=>enabled?1/Math.hypot(1,f/fc):1;
+      const mains=100*attenuation(100), ripple=noise*attenuation(2000);
+      // 四点平均的增益为 |sin(4πf/fs)/(4sin(πf/fs))|。忽略量化误差，
+      // 只展示原始两条谱线，避免把 ADC 引入的量化误差理解为模拟输入本身的干扰。
+      const values=[100,100,50,mains/2,4*mains,4*mains,4*mains*Math.sin(pi*4*100/fs)/(4*Math.sin(pi*100/fs))];
+      const noises=[0,noise,noise/2,ripple/2,ripple*4,ripple*4,0];
+      const limit=[200,200,100,800,800,800][stage],x0=w<400?39:47;
+      const x=u=>x0+(w-x0-10)*u,y=v=>12+(limit-v)*(h-40)/(2*limit);
+      const txt=(a,b,v,align='middle')=>'<text x="'+a+'" y="'+b+'" text-anchor="'+align+'">'+v+'</text>';
+      const line=(p,cls)=>'<path d="'+p+'" class="'+cls+'"/>';
+      let image='';
+      for(let i=0;i<=20;i++){
+        const a=x(i/20);
+        image+=line('M'+a+' '+y(limit)+'V'+y(-limit),i%5?'faint':'major');
+        if(i%5===0)image+=txt(a,h-6,i);
+      }
+      for(let i=-4;i<=4;i++){
+        const v=limit*i/4,b=y(v);
+        image+=line('M'+x0+' '+b+'H'+x(1),i===0?'baseline':i%2?'faint':'major');
+        if(i%2===0)image+=txt(x0-7,b+4,v,'end');
+      }
+      const curve=(which,isInput)=>{
+        const steps=which>=5?160:1200;
+        let d='',dots='';
+        for(let j=0;j<=steps;j++){
+          const a=x(j/steps).toFixed(2),b=y(chain[which](.02*j/steps)).toFixed(2);
+          d+=(j?'L':'M')+a+' '+b;
+          if(which>=5)dots+='<circle cx="'+a+'" cy="'+b+'" r="'+(w<500?1.25:1.85)+'" class="'+(isInput?'dot-before':'dot-after')+'"/>';
+        }
+        const fill=which<5&&!isInput?line(d+'L'+x(1)+' '+y(0)+'H'+x0+'Z','under'):'';
+        return fill+(which<5?line(d,isInput?'before':'after'):'')+dots;
+      };
+      svg.setAttribute('viewBox','0 0 '+w+' '+h);
+      if(spectrum){
+        const top=[125,125,60,500,500,500][stage];
+        const sy=v=>24+(h-55)*(1-v/top);
+        image='';
+        for(let j=0;j<=5;j++){
+          const yy=sy(j*top/5);
+          image+=line('M'+x0+' '+yy+'H'+x(1),'major')+txt(x0-8,yy+4,j*top/5,'end');
+        }
+        const step=Math.min((w-x0)*.14,66);
+        [values,noises].forEach((a,group)=>{
+          const center=x(group?.75:.25);
+          image+=txt(center,h-7,group?'2 kHz 干扰':'100 Hz 信号');
+          for(const after of [0,1]){
+            const v=a[stage+after],xx=center+(after?.5:-.5)*step;
+            image+='<rect class="'+(after?'dot-after':'dot-before')+'" x="'+(xx-step*.42)+'" y="'+sy(v)+'" width="'+step*.84+'" height="'+(sy(0)-sy(v))+'" rx="2"/>';
+            image+=txt(xx,sy(v)-7,Number(v.toFixed(1)));
+          }
+        });
+        svg.innerHTML=image;
+      }else svg.innerHTML=image+curve(stage,true)+curve(stage+1,false);
+      svg.setAttribute('aria-label',spectrum?'100 Hz 和 2 kHz 分量的输入、输出峰值，单位毫伏':'20 毫秒内的输入输出交流波形，单位毫伏');
+      root.querySelector('.chain-axis').innerHTML=spectrum?'<span>频谱 · 只看两个频率</span><span>峰值 / mV</span>':'<span>电压 / mV · 相对 1.65 V</span><span>时间 / ms</span>';
+      root.querySelectorAll('[data-domain]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.domain==='spectrum')===spectrum)));
+      const names=['原始信号','等阻值分压','一阶低通','同相放大','量化采样','滑动平均'];
+      const link=links[stage],bypass=stage===2&&!enabled;
+      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===stage)));
+      get('station').textContent='测点 0'+(stage+1)+' / 06　'+names[stage];
+      get('stationTitle').textContent=bypass?'滤波器已旁路':link[1];
+      get('description').textContent=bypass?'现在两条曲线重叠，分压后的信号直接送往运放。重新接入 RC 低通，比较细小的高频起伏。':
+        stage===2&&noise===0?'已去掉干扰，只剩 100 Hz。比较两条曲线的峰顶和过零点，观察低通带来的幅度衰减和相位滞后。':link[3];
+      get('noiseVal').textContent=noise+' mV';
+      get('noiseLevel').style.setProperty('--pct',100*noise/70+'%');
+      get('bypass').setAttribute('aria-checked',String(enabled));
+      get('bypass').hidden=stage<2;
+      root.querySelector('.chain-status').textContent=enabled?'已接入':'已旁路';
+      get('beforeName').textContent=stage===0?'理想信号':stage===5?'采样点':'本级输入';
+      get('afterName').textContent=stage===0?'传感器输出':stage===4?'量化点':stage===5?'平均值':'本级输出';
+      get('explore').href='#'+link[5];get('explore').textContent=link[4]+'　↗';
+      get('chainData').textContent='在'+link[0]+'这一级，输出的 100 Hz 峰值约 '+Number(values[stage+1].toFixed(1))+' mV，2 kHz 干扰峰值约 '+Number(noises[stage+1].toFixed(1))+' mV。'+
+        (stage>=4?'幅值估算忽略量化误差。':stage===2&&enabled?'截止频率约 305 Hz。':'');
+    }
+    get('noiseLevel').oninput=draw;
+    root.querySelectorAll('[data-domain]').forEach(b=>b.onclick=()=>{spectrum=b.dataset.domain==='spectrum';draw();});
+    get('bypass').onclick=()=>{enabled=!enabled;draw();};
+    buttons.forEach((button,i)=>button.onclick=()=>{stage=i;draw();});
+    new ResizeObserver(draw).observe(svg);draw();
+  }
+  // 每个分量的频率、滤波后的峰值与相位直接从同一组实验参数得到。
+  // 缩略图是每条正弦波单独归一化的形状，幅度由旁边的数值和上方频谱表示。
+  function harmonicPanel(root,study,change){
+    const modes=[
+      ['只留基波',{count:1,filter:0}],
+      ['加到九次谐波',{count:5,filter:0}],
+      ['接入低通',{count:5,filter:1,fc:1000}]
+    ];
+    root.innerHTML='<div class="harm-presets">'+modes.map(([s],i)=>'<button data-mode="'+i+'">'+(i+1)+'　'+s+'</button>').join('')+'</div>'+
+      '<div class="part-row"><span>单独开关</span><div id="partials"></div></div>';
+    study.innerHTML='<div class="harm-decode"><div><h2>每一项都是正弦波</h2><p>基波振动一次，三次谐波振动三次，五次谐波振动五次。点选上方的各次分量，看哪一项在修整边沿，哪一项在改变波顶。</p>'+
+      '<p>小图分别放大到相同高度，显示一个基波周期内的变化。用峰值列比较幅度，频谱用同一纵轴显示真实比例。</p>'+
+      '<a href="#rc">去 RC 电路里看充放电　↗</a></div><div id="partRows"></div></div>'+
+      '<div class="time-frequency"><h2>一个现象，两种解释</h2><p>示波器上的曲线回答“何时发生了什么”，频谱回答“哪些频率组成了它”。本章目标方波是 ±1 V，第四章是 ±0.5 V。换幅度时，下面的比例关系保持不变。</p>'+
+      '<table><thead><tr><th>时域看波形</th><th>频域看成分</th></tr></thead><tbody>'+
+      '<tr><td>一个周期 T、峰值和峰峰值</td><td>基频 f = 1/T，各分量叠加决定峰值</td></tr>'+
+      '<tr><td>电容充放电需要时间</td><td>在 RC 低通中，高频成分受到更多衰减</td></tr>'+
+      '<tr><td>上升沿和下降沿变缓</td><td>维持陡峭边沿的高次谐波被削弱</td></tr>'+
+      '<tr><td>过零点偏移，出现延迟</td><td>各频率的相位发生变化，单频相位差对应时间差</td></tr>'+
+      '<tr><td>跳变处出现过冲和振铃</td><td>本例截断有限项造成边沿起伏，真实电路还可能因谐振而振铃</td></tr>'+
+      '<tr><td>削顶、失真，形状发生变化</td><td>非线性削顶会产生新的谐波。线性滤波也能改变已有分量的比例和相位</td></tr>'+
+      '</tbody></table><p>试着按“接入低通”。截止频率指一阶 RC 低通的输出幅度降到低频幅度约 70.7% 时的频率。它没有把高频一刀切掉。把截止频率调到 1 kHz 后，1 kHz 这一项还能保留约 70.7%，9 kHz 那一项只剩约 11.0%。</p></div>';
+    const strip=root.querySelector('#partials');
+    const list=study.querySelector('#partRows');
+    const quick=root.querySelectorAll('[data-mode]');
+    let current;
+    quick.forEach((btn,i)=>btn.onclick=()=>change({f:1000,fc:2000,mute:0,...modes[i][1]}));
+    function update(p,data){
+      current=p;
+      quick.forEach((btn,i)=>{
+        const on=Object.entries(modes[i][1]).every(([k,v])=>p[k]===v)&&p.f===1000&&!p.mute;
+        btn.setAttribute('aria-pressed',String(on));
+      });
+      const spec=data.plots[1];
+      const n=Math.max(5,p.count);
+      const name=i=>i===0?'基波':(2*i+1)+' 次';
+      if(strip.children.length!==n){
+        strip.innerHTML=Array.from({length:n},(_,i)=>'<button data-part="'+i+'">'+name(i)+'</button>').join('');
+      }
+      Array.from(strip.children).forEach((btn,i)=>{
+        btn.setAttribute('aria-pressed',String(spec.values[i]>0));
+        btn.onclick=()=>{
+          // 从单项模式点选更高的谐波时只打开这一项，保留中间各项的关闭状态。
+          if(i>=current.count){
+            let mask=current.mute;
+            for(let k=current.count;k<i;k++)mask|=1<<k;
+            change({count:i+1,mute:mask&~(1<<i)});
+          }else change({mute:current.mute^(1<<i)});
+        };
+      });
+      list.innerHTML='<div class="part-head"><span>频率</span><span>波形</span><span>理想峰值</span><span>当前峰值</span></div>'+
+        Array.from({length:n},(_,i)=>{
+          const k=2*i+1, phase=p.filter?-Math.atan(k*p.f/p.fc):0;
+          const wave=Array.from({length:181},(_,s)=>(s?'L':'M')+s+' '+(16-12*Math.sin(2*Math.PI*k*s/180+phase)).toFixed(2)).join('');
+          return '<div class="part-line '+(spec.values[i]?'':'muted')+'"><span>'+spec.labels[i]+' kHz</span>'+
+            '<svg viewBox="0 0 180 32" aria-hidden="true"><path d="'+wave+'"/></svg>'+
+            '<span>'+spec.base[i].toFixed(3)+' V</span><span>'+(spec.values[i]?spec.values[i].toFixed(3)+' V':'已关')+'</span></div>';
+        }).join('');
+    }
+    return update;
+  }
+  globalThis.HardwareCourse={chapters,pathTable,signalChain,harmonicPanel};
+})();

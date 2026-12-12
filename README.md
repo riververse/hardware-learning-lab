@@ -2,16 +2,27 @@
 
 [进入独立网站](https://riververse.github.io/hardware-learning-lab/) · [从第一个实验开始](https://riververse.github.io/hardware-learning-lab/#divider)
 
-已经会读原理图、画单片机最小系统，接下来怎样预测电路会怎样改变信号？这里有九个可调参数的实验，每节配有原理图、两张联动图表、手算或示波器验证方法和一道自测题。
+已经会读原理图、画单片机最小系统，接下来可以练习预测元件如何改变信号。这里有八章互动教程和九项专项实验。无需外接仪器，所有波形都由浏览器本地计算。
+
+## 八章教程
+
+1. [传感器到单片机](https://riververse.github.io/hardware-learning-lab/#chain)　逐级检查分压、滤波、放大、采样和滑动平均。
+2. [十种元器件](https://riververse.github.io/hardware-learning-lab/#components)　从输入输出波形认识元件的作用。
+3. [电阻、电容与电感](https://riververse.github.io/hardware-learning-lab/#basics)　改变数值和变化速率，理解三条元件方程。
+4. [RC 充放电与滤波](https://riververse.github.io/hardware-learning-lab/#rc)　用 15.8 kΩ、10 nF 和 100 nF 做三组对照实验。拖动时间游标读出电压和电流。
+5. [时域、频域与谐波](https://riververse.github.io/hardware-learning-lab/#harmonics)　调节各次谐波，观察方波边沿与低通的关系。
+6. [读学习板原理图](https://riververse.github.io/hardware-learning-lab/#board)　按位号分析七处电容，预测拆掉或改值的影响。元件参数来自电路设计草案，尚未经过实板验证。
+7. [九阶段学习路线](https://riververse.github.io/hardware-learning-lab/#path)　按能力选择专项实验和自测。
+8. [第一道电路练习](https://riververse.github.io/hardware-learning-lab/#problem)　先做四个预测，再从充电曲线推到传递函数和元件选型。
 
 ## 用三分钟合成一个方波
 
-1. 打开默认的[时域与频域](https://riververse.github.io/hardware-learning-lab/#harmonics)。保持基波为 1 kHz，点下方频谱里的第一根柱子。此时仅有基波，波形为正弦。
+1. 打开[时域与频域](https://riververse.github.io/hardware-learning-lab/#harmonics)。保持基波为 1 kHz，点下方频谱里的第一根柱子。此时仅有基波，波形为正弦。
 2. 依次点 3、5、7、9 kHz。留意波顶与边沿怎样变化，再比较波形周期。
 3. 打开 RC 低通，把截止频率调到 1 kHz。基波幅度保留约 70.7%，九次谐波只剩原来的约 11%。在时域图中找到变缓的边沿。
 4. 点击“记录这次实验”，写下预测和观察。关闭低通，再从实验记录还原之前的参数。记录可以导出成文本。
 
-## 学习路线
+## 九项专项实验
 
 | 实验 | 动手做 | 练习判断 |
 | --- | --- | --- |
@@ -29,8 +40,10 @@
 
 ## 本地运行和验证
 
-独立静态网站，无需安装依赖或启动其他站点。下载本仓库，解压后双击 `index.html`。也可将仓库根目录放在任意静态文件服务器下。安装 Node.js 后，运行 `node test-circuit-lab.cjs` 可核对九节实验模型与自测题。
+独立静态网站，无需安装依赖或启动其他站点。下载本仓库，解压后双击 `index.html`。也可将仓库根目录放在任意静态文件服务器下。安装 Node.js 后，分别运行 `node test-circuit-lab.cjs`、`node test-first-problem.cjs`，核对实验模型和练习题。
 
+- `course.js` 和 `course.css` 组织课程、六级信号链、分量合成和学习路线。
+- `component-book.js`、`rc-bench.js`、`first-problem.js` 及同名样式分别实现元件和看图教学、双通道 RC 实验、阶跃预测及推导。
 - `circuit-models.js` 包含参数、解析公式及供电瞬态数值计算。
 - `circuit-plots.js` 绘制波形、频谱和波特图，处理读数。
 - `circuit-diagrams.js` 根据当前电路配置绘制原理图。
@@ -38,3 +51,7 @@
 - `circuit-lab.js` 和 `circuit-lab.css` 管理交互、记录和布局。
 
 进度与实验记录只保存在当前浏览器的本地存储中。线上、离线文件与本地预览使用不同存储环境。清除数据或更换设备前可先导出文本。图表来自简化电路的数学模型，元件容差、带宽、寄生参数等实际影响仅在相应实验明确说明时计入。
+
+## 进一步探索
+
+[PhET 的傅里叶互动实验](https://phet.colorado.edu/en/simulations/fourier-making-waves)可继续探索谐波和合成波的对应关系。[All About Circuits 的低通滤波章节](https://www.allaboutcircuits.com/textbook/alternating-current/chpt-8/low-pass-filters/)可对照 RC、RL 电路和频响，继续分析负载影响。[ADI 的滤波器设计示例](https://www.analog.com/en/resources/analog-dialogue/studentzone/studentzone-october-2017.html)展示了如何从指标过渡到真实器件的选择。

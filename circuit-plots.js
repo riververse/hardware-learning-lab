@@ -76,8 +76,8 @@
             s+=path('M'+(xx-width/2-1)+' '+yy+'h'+(width+2),'amp');
           }
           if(v>0)s+='<rect class="column" fill="url(#bar-'+index+')" x="'+(xx-width/2)+'" y="'+y(v)+'" width="'+width+'" height="'+(y1-y(v))+'" rx="2"/>';
-          if(!d.base||(!small&&j<d.count))s+=text(xx,y(v)-6,round(v,d.base?2:1),'middle','bar-val');
-          s+=text(xx,y1+17,d.labels[j],'middle',d.selectable&&j<d.count?'kept':'');
+          if(!d.base||(!small&&v>0))s+=text(xx,y(v)-6,round(v,d.base?2:1),'middle','bar-val');
+          s+=text(xx,y1+17,d.labels[j],'middle',d.selectable&&v>0?'kept':'');
         });
       }else{
         const ticks=d.decades||d.ticks||4;

@@ -90,31 +90,38 @@
       }
     },
     harmonics:{
-      name:'时域与频域',
-      defaults:{f:1000,count:5,filter:0,fc:2000},
+      name:'谐波合成与低通滤波',
+      defaults:{f:1000,count:5,filter:0,fc:2000,mute:0},
       controls:[
         range('基波频率','f',100,3000,100,hz),
-        range('谐波项数','count',1,10,1,'项'),
+        range('候选谐波数','count',1,10,1,'项'),
         {label:'RC 低通滤波',key:'filter',toggle:true},
         {...range('截止频率','fc',100,15000,100,hz),disabled:p=>!p.filter}
       ],
-      solve({f,count,filter,fc}){
+      solve({f,count,filter,fc,mute=0}){
         const n=Array.from({length:10},(_,i)=>2*i+1);
         const amps=n.map(k=>4/(pi*k));
         const gain=n.map(k=>filter?1/hypot(1,k*f/fc):1);
         const phases=n.map(k=>filter?-atan(k*f/fc):0);
-        const out=amps.map((a,i)=>i<count?a*gain[i]:0);
+        // 位掩码记录单独静音的谐波。保留候选上限，便于随时重新加入某一项。
+        const out=amps.map((a,i)=>i<count&&!(mute&(1<<i))?a*gain[i]:0);
+        const used=n.filter((k,i)=>out[i]>0);
+        const highest=used.at(-1)||0;
         const sum=u=>out.reduce((s,a,i)=>s+a*sin(tau*2*n[i]*u+phases[i]),0);
         const target={name:'理想方波',style:'in',pts:[[0,1],[.25,1],[.25,-1],[.5,-1],[.5,1],[.75,1],[.75,-1],[1,-1]]};
         const spectrum=bars('频域 · 幅度谱','V',n.map(k=>fmt(k*f/1000,1)),out,1.5,
           {base:amps,xLabel:'kHz',selectable:true,count,caption:'点选频率，保留到该次谐波'});
         const phase=phases[0];
+        const waveform=line(filter?'滤波输出':'合成波',sum,'out',1200);
+        const limit=Math.max(1.5,Math.ceil(2*Math.max(...waveform.pts.map(t=>Math.abs(t[1]))))/2);
+        const custom=!used.length?'当前分量全都关闭了，只有零电平。重新加入基波，观察一条正弦波从哪里出现。':
+          '保留 '+used.map(k=>k===1?'基波':'第 '+k+' 次').join('、')+'。'+(used.length===1?'单独看这一项，它是正弦波。':'波形由这些分量逐点相加。')+(filter?'低通后，最高一项的幅度保留 '+fmt(gain[(highest-1)/2]*100,1)+'%。':'');
         const contrast=count>1?'第 '+n[count-1]+' 次谐波剩 '+fmt(gain[count-1]*100,1)+'%。':'加回高次分量，比较它们的衰减。';
         const change=filter?'低通后，基波幅度剩 '+fmt(gain[0]*100,1)+'%。'+contrast+'基波相位为 '+deg(phase)+'，对应滞后 '+time(-phase/(tau*f))+'。':
           count===1?'只保留基波时，合成波是正弦波。它的峰值约 1.27 V，比目标方波的 1 V 还高。试着加回第 3 次谐波，看看波顶怎么变。':
           '现在把 '+count+' 条正弦波加在一起，最高到第 '+n[count-1]+' 次谐波。继续加项，边沿会更陡，跳变附近的起伏会更窄。打开低通，观察高频分量怎样衰减。';
-        return result([volts('时域 · 波形','ms',2000/f,[-1.5,1.5],[target,line(filter?'滤波输出':'合成波',sum,'out',1200)]),spectrum],
-          [['基波周期',time(1/f)],['最高频率',hz(n[count-1]*f)],['基波峰值',fmt(out[0],3)+' V']],change);
+        return result([volts('时域 · 波形','ms',2000/f,[-limit,limit],[target,waveform]),spectrum],
+          [['基波周期',time(1/f)],['最高频率',highest?hz(highest*f):'无'],['基波峰值',fmt(out[0],3)+' V']],mute?custom:change);
       }
     },
     impedance:{

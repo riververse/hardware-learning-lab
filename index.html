@@ -3,53 +3,73 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>电路与信号 · RIVER 硬件学习实验室</title>
-  <meta name="description" content="九个可以调参数的模拟电路实验。从方波的时域与频域出发，学习阻抗、滤波、运放、采样、去耦，用原理图和示波器验证。">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%23245b93' stroke-width='3' d='M1 10Q7 4 16 8T31 6M1 17Q7 11 16 15T31 13M1 24Q7 18 16 22T31 20'/%3E%3C/svg%3E">
-  <meta name="theme-color" content="#f4f3ed">
-  <link rel="stylesheet" href="circuit-lab.css?v=2">
-  <script defer src="circuit-lessons.js"></script>
-  <script defer src="circuit-models.js"></script>
-  <script defer src="circuit-diagrams.js?v=2"></script>
-  <script defer src="circuit-plots.js?v=2"></script>
-  <script defer src="circuit-lab.js?v=2"></script>
+  <title>信号如何经过电路 · RIVER 硬件学习实验室</title>
+  <meta name="description" content="从传感器到单片机，动手观察信号通过元件后的变化。八章互动教程，包含十种元件、RC 滤波实验、方波谐波合成、原理图读法和九阶段学习路线。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%23d64c26' stroke-width='3' d='M1 10Q7 4 16 8T31 6M1 17Q7 11 16 15T31 13M1 24Q7 18 16 22T31 20'/%3E%3C/svg%3E">
+  <meta name="theme-color" content="#f9f8f4">
+  <link rel="stylesheet" href="circuit-lab.css?v=3">
+  <link rel="stylesheet" href="course.css?v=3">
+  <link rel="stylesheet" href="rc-bench.css?v=3">
+  <link rel="stylesheet" href="component-book.css?v=3">
+  <link rel="stylesheet" href="first-problem.css?v=3">
+  <script defer src="circuit-lessons.js?v=3"></script>
+  <script defer src="rc-bench.js?v=3"></script>
+  <script defer src="component-book.js?v=3"></script>
+  <script defer src="first-problem.js?v=3"></script>
+  <script defer src="course.js?v=3"></script>
+  <script defer src="circuit-models.js?v=3"></script>
+  <script defer src="circuit-diagrams.js?v=3"></script>
+  <script defer src="circuit-plots.js?v=3"></script>
+  <script defer src="circuit-lab.js?v=3"></script>
 </head>
 <body>
-  <a class="skip" href="#lesson">跳到当前实验</a>
+  <a class="skip" href="#lesson">跳到正文</a>
   <header class="mast">
     <div class="wrap mast-in">
       <a class="brand" href="https://riververse.github.io/signal-learning-lab/start/" aria-label="回到 RIVER 总封面">
         <svg viewBox="0 0 32 24" width="31" height="24" aria-hidden="true"><path d="M1 7Q6 1 16 5T31 3M1 14Q6 8 16 12T31 10M1 21Q6 15 16 19T31 17"/></svg>RIVER
       </a>
-      <a class="division" href="./index.html">硬件学习实验室</a>
+      <a class="division" href="#chain">硬件学习实验室</a>
       <nav aria-label="实验室导航">
-        <a href="#principle" class="back">本节原理图 <i data-icon="chip"></i></a>
+        <a href="#rc" class="shortcut"><i data-icon="sliders"></i>RC 滤波</a>
+        <a href="#harmonics" class="shortcut"><i data-icon="wave"></i>谐波合成</a>
         <button id="notebook"><i data-icon="book"></i>实验记录<span id="n-count" hidden></span></button>
       </nav>
     </div>
   </header>
   <noscript>请在浏览器里启用 JavaScript，以便运行交互实验。</noscript>
   <div class="wrap layout">
-    <aside id="aside" aria-label="九节学习路线">
-      <div class="route-title"><h2>学习路线</h2><span id="progressText"></span></div>
-      <div id="progress" aria-hidden="true"></div>
-      <nav id="route" aria-label="选择实验"></nav>
-      <p class="aside-tip"><i data-icon="checkCircle"></i>答对课后自测点亮进度</p>
-      <a class="topic-link" href="#practice"><i data-icon="scope"></i>示波器观察要点 <i data-icon="external"></i></a>
+    <aside id="aside" aria-label="课程导航">
+      <h2 class="rail-heading">课程目录</h2>
+      <nav class="book-nav" id="chapters" aria-label="八章课程"></nav>
+      <div class="rail-labs">
+        <div class="route-title"><h2>专项实验</h2><span id="progressText"></span></div>
+        <div id="progress" aria-hidden="true"></div>
+        <a href="#path" class="all-labs">全部 9 个实验 <i data-icon="arrow"></i></a>
+        <nav id="route" aria-label="专项实验列表" hidden></nav>
+      </div>
     </aside>
     <main id="lesson" tabindex="-1">
-      <div class="lesson-head">
-        <div class="tag-row">
-          <button id="mobileMenu"><i data-icon="list"></i>学习路线</button>
-          <span id="lessonIndex"></span><span id="category"></span>
-        </div>
+      <div class="course-rail">
+        <button id="mobileMenu"><i data-icon="list"></i>目录</button>
+        <span id="chapterTag"></span>
         <div class="pager">
           <button id="prev" aria-label="上一节" title="上一节"><i data-icon="left"></i></button>
           <button id="next" aria-label="下一节" title="下一节"><i data-icon="right"></i></button>
         </div>
+      </div>
+      <nav class="quick-labs" aria-label="直达实验"><a href="#rc"><i data-icon="sliders"></i>RC 滤波实验</a><a href="#harmonics"><i data-icon="wave"></i>方波与谐波合成</a></nav>
+      <div id="book">
+        <header class="course-head"><h1 id="chapterTitle"></h1><p id="chapterIntro"></p></header>
+        <div id="pages"></div>
+        <div class="course-footer"><button id="rc-save" class="primary" hidden><i data-icon="bookmark"></i>记录这次实验</button><a id="turnPage" href="#components"></a></div>
+      </div>
+      <div id="labs" hidden>
+      <div class="lesson-head">
         <h1 id="question"></h1>
         <p class="lead" id="lead"></p>
       </div>
+      <div id="harmonicActions" hidden></div>
       <section class="instrument" aria-label="交互实验台">
         <div class="plots">
           <figure id="plot0"></figure>
@@ -63,6 +83,7 @@
         </div>
         <div class="readout"><i data-icon="bulb"></i><h2>观察</h2><p id="insight"></p></div>
       </section>
+      <div id="harmonicStudy" hidden></div>
       <div class="section-nav"><a href="#principle"><i data-icon="chip"></i>电路原理</a><a href="#practice"><i data-icon="scope"></i>动手验证</a><a href="#test"><i data-icon="checkCircle"></i>课后自测</a></div>
       <section id="principle" class="chapter">
         <div>
@@ -83,6 +104,7 @@
         <p id="feedback" role="status"></p>
         <button id="continue"></button>
       </section>
+      </div>
       <footer><span>理想化教学模型，读数为计算值。学习记录只存在当前浏览器。</span><a href="https://github.com/riververse/hardware-learning-lab">硬件站源代码 ↗</a></footer>
     </main>
   </div>
