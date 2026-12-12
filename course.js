@@ -54,15 +54,17 @@
     ['设计者为什么把它放在这里？','试着旁路电容滤波再观察运放输出。模拟滤波能在采样前压低带外干扰，减少它占用的幅度空间。采样后，已经折叠进信号频带的干扰很难再分离。']
   ];
   function signalChain(root){
-    root.innerHTML='<div class="signal-route" aria-label="选择一级电路">'+links.map(([name,,shape],i)=>
-      '<button data-stage="'+i+'"><small aria-hidden="true">0'+(i+1)+'</small><svg viewBox="0 0 40 32" aria-hidden="true"><path d="'+shape+'"/></svg><span>'+name+'</span></button>'
+    root.innerHTML='<div class="flow-guide"><span>各级输出的 2 kHz 干扰峰值</span><button id="play-chain" aria-pressed="false">逐级演示</button></div>'+
+    '<div class="signal-route" aria-label="选择一级电路">'+links.map(([name,,shape],i)=>
+      '<button data-stage="'+i+'"><small aria-hidden="true">0'+(i+1)+'</small><svg viewBox="0 0 40 32" aria-hidden="true"><path opacity=".28" d="'+shape+'"/><path pathLength="1" d="'+shape+'"/></svg><span>'+name+'</span>'+
+      '<span class="ripple-meter"><b></b><span></span></span></button>'
     ).join('')+'</div>'+
     '<div class="chain-desk"><figure class="chain-figure"><figcaption><div class="chain-tabs" role="group" aria-label="观察方式"><button data-domain="time">时域波形</button><button data-domain="spectrum">频谱</button></div><div class="legend"><span><b class="key in"></b><span id="beforeName"></span></span><span><b class="key out"></b><span id="afterName"></span></span></div></figcaption>'+
     '<svg class="chain-wave"></svg><div class="chain-axis"></div>'+
     '<div class="probe-readings"><span id="probeMode"></span><span id="probeBefore"></span><span id="probeAfter"></span></div></figure>'+
     '<div class="chain-controls"><header><small id="station"></small><h2 id="stationTitle"></h2></header><p id="description"></p>'+
     '<div class="mix-row"><label for="noiseLevel">干扰峰值</label><output for="noiseLevel" id="noiseVal"></output></div>'+
-    '<input type="range" id="noiseLevel" min="0" max="70" step="5" value="40">'+
+    '<div class="noise-track"><input type="range" id="noiseLevel" min="0" max="70" step="5" value="40"><i aria-hidden="true"></i></div>'+
     '<button id="bypass" role="switch" aria-label="接入 RC 低通"><span>RC 低通</span><span class="chain-status"></span><i></i></button>'+
     '<a id="explore"></a></div></div>'+
     '<div class="chain-read"><strong>跟着信号读图</strong><p id="chainData" aria-live="polite"></p></div>'+
@@ -74,6 +76,18 @@
     const buttons=Array.from(root.querySelectorAll('[data-stage]'));
     let stage=2,enabled=true,spectrum=false;
     let position=.1,inspect;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    const play=get('play-chain'), duration=1900;
+    let timer=0,frame=0,scanStarted=null;
+    // 手动测量优先。停止动画只移去扫描层，保留所选级、开关和测量游标。
+    function stop(){
+      clearTimeout(timer);timer=0;
+      cancelAnimationFrame(frame);scanStarted=null;
+      svg.querySelector('.scope-scan')?.remove();
+      play.setAttribute('aria-pressed','false');
+      play.textContent='逐级演示';
+      root.querySelector('.in-tour')?.classList.remove('in-tour');
+    }
     // 横移游标只刷新测点层，不重建整幅波形。归一化位置可在换级、改变干扰、
     // 横竖屏切换后继续使用。纵向滚动由浏览器处理，频谱模式不响应时间游标。
     const probeEvent=e=>{
@@ -81,6 +95,7 @@
     };
     svg.onpointerdown=e=>{
       if(spectrum||!e.isPrimary||e.button!==0)return;
+      stop();
       svg.setPointerCapture(e.pointerId);
       probeEvent(e);
     };
@@ -93,13 +108,15 @@
       else if(e.key==='End')position=1;
       else if(Object.hasOwn(keys,e.key))position+=keys[e.key]*step*(e.shiftKey?10:1);
       else return;
-      e.preventDefault();inspect();
+      e.preventDefault();stop();inspect();
     };
     const pi=Math.PI, omega=2*pi, fs=8000;
     const fc=1/(omega*15800*33e-9);
-    function draw(){
+    function draw(animate=false){
       const w=svg.clientWidth,h=svg.clientHeight;
-      if(!w||!h)return;
+      if(!w||!h){stop();return;}
+      cancelAnimationFrame(frame);
+      if(animate&&!reduced.matches)scanStarted=performance.now();
       const noise=Number(get('noiseLevel').value);
       const sine=(f,t,filtered=false)=>{
         const x=filtered&&enabled?f/fc:0;
@@ -165,6 +182,13 @@
           }
         });
         svg.innerHTML=image;
+        if(scanStarted!==null){
+          svg.querySelectorAll('rect').forEach((bar,i)=>{
+            const motion=bar.animate([{transform:'scaleY(.08)'},{transform:'scaleY(1)'}],
+              {duration:410,delay:55*i,fill:'backwards',easing:'cubic-bezier(.2,.76,.3,1)'});
+            motion.currentTime=performance.now()-scanStarted;
+          });
+        }
         svg.setAttribute('role','img');
         for(const attr of ['aria-valuemin','aria-valuemax','aria-valuenow','aria-valuetext','tabindex'])svg.removeAttribute(attr);
         get('probeMode').textContent='本级输出峰值';
@@ -172,6 +196,30 @@
         get('probeAfter').textContent='2 kHz · '+Number(noises[stage+1].toFixed(1))+' mV';
       }else{
         svg.innerHTML=image+curve(stage,true)+curve(stage+1,false)+'<g class="probe"></g>';
+        // 扫描点沿实际输出走一遍。量化和平均两级只踏过真实采样点。
+        // 叠加层不改变下方波形和读数，尺寸变化重绘时沿用同一时间起点。
+        if(scanStarted!==null&&performance.now()-scanStarted<1050){
+          const tail=Math.min(130,w*.24);
+          svg.querySelector('.probe').insertAdjacentHTML('beforebegin',
+            '<g class="scope-scan" aria-hidden="true" pointer-events="none">'+
+            '<defs><linearGradient id="scope-tail"><stop stop-color="#55e2c4" stop-opacity="0"/><stop offset="1" stop-color="#55e2c4" stop-opacity=".23"/></linearGradient></defs>'+
+            '<rect y="12" height="'+(h-40)+'" fill="url(#scope-tail)"/>'+
+            '<line y1="12" y2="'+(h-28)+'" stroke="#83ffe2" stroke-opacity=".8"/>'+
+            '<g><circle r="13" fill="#55e2c4" fill-opacity=".25"/><circle r="5" fill="#e9fffa" stroke="#55e2c4" stroke-width="2"/></g></g>');
+          const head=svg.querySelector('.scope-scan'),trail=head.querySelector('rect');
+          const steps=stage>=4?160:1200;
+          function sweep(now){
+            const progress=Math.max(0,(now-scanStarted)/1050);
+            if(progress>=1){head.remove();scanStarted=null;return;}
+            const u=Math.round(progress*steps)/steps, width=Math.min(tail,x(u)-x0);
+            head.setAttribute('transform','translate('+x(u)+' 0)');
+            head.setAttribute('opacity',Math.min(1,(1-progress)*8));
+            trail.setAttribute('width',width);trail.setAttribute('x',-width);
+            head.lastElementChild.setAttribute('transform','translate(0 '+y(chain[stage+1](u*.02))+')');
+            frame=requestAnimationFrame(sweep);
+          }
+          sweep(performance.now());
+        }
         svg.setAttribute('role','slider');
         svg.setAttribute('tabindex','0');
         svg.setAttribute('aria-valuemin','0');
@@ -200,7 +248,18 @@
       root.querySelectorAll('[data-domain]').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.domain==='spectrum')===spectrum)));
       const names=['原始信号','等阻值分压','一阶低通','同相放大','量化采样','滑动平均'];
       const link=links[stage],bypass=stage===2&&!enabled;
-      buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===stage)));
+      buttons.forEach((b,i)=>{
+        b.setAttribute('aria-pressed',String(i===stage));
+        const meter=b.querySelector('.ripple-meter');
+        // 所有测点共用 280 mV 上限，避免换级自动缩放掩盖滤波和放大。
+        meter.firstElementChild.style.transform='scaleX('+(noises[i+1]/280)+')';
+        meter.lastElementChild.textContent=Number(noises[i+1].toFixed(1))+' mV';
+      });
+      if(animate&&!reduced.matches){
+        const path=buttons[stage].querySelector('path:last-child');
+        path.getAnimations().forEach(motion=>motion.cancel());
+        path.animate([{strokeDashoffset:1,opacity:.35},{strokeDashoffset:0,opacity:1}],{duration:540,easing:'ease-out'});
+      }
       get('station').textContent='测点 0'+(stage+1)+' / 06　'+names[stage];
       get('stationTitle').textContent=bypass?'滤波器已旁路':link[1];
       get('description').textContent=bypass?'现在两条曲线重叠，分压后的信号直接送往运放。重新接入 RC 低通，比较细小的高频起伏。':
@@ -221,11 +280,38 @@
       get('chainData').textContent='在'+link[0]+'这一级，输出的 100 Hz 峰值约 '+Number(values[stage+1].toFixed(1))+' mV，2 kHz 干扰峰值约 '+Number(noises[stage+1].toFixed(1))+' mV。'+
         (stage>=4?'幅值估算忽略量化误差。':stage===2&&enabled?'截止频率约 305 Hz。':'');
     }
-    get('noiseLevel').oninput=draw;
-    root.querySelectorAll('[data-domain]').forEach(b=>b.onclick=()=>{spectrum=b.dataset.domain==='spectrum';draw();});
-    get('bypass').onclick=()=>{enabled=!enabled;draw();};
-    buttons.forEach((button,i)=>button.onclick=()=>{stage=i;draw();});
-    new ResizeObserver(draw).observe(svg);draw();
+    // 只在主动点击后播放一轮，任何手动干预都取消下一个计时器。
+    function tour(i){
+      if(i===buttons.length||!svg.clientWidth||document.hidden){stop();return;}
+      if(i)buttons[i-1].classList.remove('in-tour');
+      stage=i;
+      buttons[i].classList.add('in-tour');
+      draw(true);timer=setTimeout(()=>tour(i+1),duration);
+    }
+    root.style.setProperty('--tour-duration',duration+'ms');
+    play.onclick=()=>{
+      if(timer){stop();return;}
+      play.setAttribute('aria-pressed','true');play.textContent='停止演示';
+      tour(0);
+    };
+    window.addEventListener('hashchange',stop);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+    reduced.addEventListener('change',()=>{stop();draw();});
+    // 保留原生滑块的触摸及键盘行为。光环中心扣除滑钮半径，
+    // 在最终值确认时才扩散一次，连续拖动中不堆叠动画。
+    const slider=get('noiseLevel'),pulse=slider.nextElementSibling;
+    slider.onpointerdown=stop;
+    slider.oninput=()=>{stop();pulse.getAnimations().forEach(a=>a.cancel());draw();};
+    slider.onchange=()=>{
+      if(reduced.matches)return;
+      pulse.style.left=(9.5+(slider.clientWidth-19)*slider.valueAsNumber/Number(slider.max))+'px';
+      pulse.animate([{transform:'scale(1)',opacity:.86},{transform:'scale(2.7)',opacity:0}],
+        {duration:510,easing:'cubic-bezier(.2,.65,.35,1)'});
+    };
+    root.querySelectorAll('[data-domain]').forEach(b=>b.onclick=()=>{stop();spectrum=b.dataset.domain==='spectrum';draw(true);});
+    get('bypass').onclick=()=>{stop();enabled=!enabled;draw(true);};
+    buttons.forEach((button,i)=>button.onclick=()=>{stop();stage=i;draw(true);});
+    new ResizeObserver(()=>draw()).observe(svg);draw(true);
   }
   // 每个分量的频率、滤波后的峰值与相位直接从同一组实验参数得到。
   // 缩略图是每条正弦波单独归一化的形状，幅度由旁边的数值和上方频谱表示。
