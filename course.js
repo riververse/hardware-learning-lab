@@ -74,16 +74,54 @@
     const get=id=>root.querySelector('#'+id);
     const svg=root.querySelector('.chain-wave');
     const buttons=Array.from(root.querySelectorAll('[data-stage]'));
+    // 高亮框独立于六个原生按钮。跨行时沿两排之间的空隙交接，
+    // 读数、命中范围和读屏选中状态从用户点按的那一刻就使用新测点。
+    const route=root.querySelector('.signal-route');
+    const frameBox=document.createElement('span');
+    frameBox.className='station-frame';
+    frameBox.setAttribute('aria-hidden','true');
+    route.append(frameBox);
     let stage=2,enabled=true,spectrum=false;
     let position=.1,inspect;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const play=get('play-chain'), duration=1900;
     let timer=0,frame=0,scanStarted=null;
+    let measuredStage=-1;
+    function alignStation(animate){
+      const next=buttons[stage],width=next.offsetWidth,height=next.offsetHeight;
+      if(!width||!height)return;
+      const x=next.offsetLeft,y=next.offsetTop;
+      const old=frameBox.getBoundingClientRect(),base=route.getBoundingClientRect();
+      const dx=old.left-base.left-x,dy=old.top-base.top-y;
+      const moving=measuredStage!==stage;
+      measuredStage=stage;
+      if(!animate||moving)frameBox.getAnimations().forEach(anim=>anim.cancel());
+      Object.assign(frameBox.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'});
+      if(!moving||!animate||!old.width||reduced.matches||!frameBox.animate)return;
+      const frames=Math.abs(dy)>height*.45?[
+        {transform:'translate('+dx+'px,'+dy+'px)'},
+        {transform:'translate('+dx+'px,'+dy*.5+'px) scale(.66,.055)',offset:.34},
+        {transform:'translate(0,'+dy*.5+'px) scale(.66,.055)',offset:.61},
+        {transform:'none'}
+      ]:[
+        {transform:'translateX('+dx+'px)'},
+        {transform:'translateX('+dx*.37+'px) scaleX(1.12)',offset:.35},
+        {transform:'translateX('+(-Math.sign(dx)*4)+'px)',offset:.78},
+        {transform:'none'}
+      ];
+      frameBox.animate(frames,{duration:450,easing:'cubic-bezier(.36,.1,.18,1)'});
+      const caption=root.querySelector('.chain-controls header');
+      caption.getAnimations().forEach(anim=>anim.cancel());
+      caption.animate([{opacity:.35,transform:'translateX('+(-Math.sign(dx||dy)*16)+'px)'},{opacity:1,transform:'none'}],
+        {duration:370,easing:'cubic-bezier(.22,.75,.27,1)'});
+    }
+    new ResizeObserver(()=>alignStation(false)).observe(route);
     // 手动测量优先。停止动画只移去扫描层，保留所选级、开关和测量游标。
     function stop(){
       clearTimeout(timer);timer=0;
       cancelAnimationFrame(frame);scanStarted=null;
       svg.querySelector('.scope-scan')?.remove();
+      svg.querySelector('.scope-muted')?.remove();
       play.setAttribute('aria-pressed','false');
       play.textContent='逐级演示';
       root.querySelector('.in-tour')?.classList.remove('in-tour');
@@ -195,7 +233,8 @@
         get('probeBefore').textContent='100 Hz · '+Number(values[stage+1].toFixed(1))+' mV';
         get('probeAfter').textContent='2 kHz · '+Number(noises[stage+1].toFixed(1))+' mV';
       }else{
-        svg.innerHTML=image+curve(stage,true)+curve(stage+1,false)+'<g class="probe"></g>';
+        const output=curve(stage+1,false);
+        svg.innerHTML=image+curve(stage,true)+output+'<g class="probe"></g>';
         // 扫描点沿实际输出走一遍。量化和平均两级只踏过真实采样点。
         // 叠加层不改变下方波形和读数，尺寸变化重绘时沿用同一时间起点。
         if(scanStarted!==null&&performance.now()-scanStarted<1050){
@@ -207,11 +246,15 @@
             '<line y1="12" y2="'+(h-28)+'" stroke="#83ffe2" stroke-opacity=".8"/>'+
             '<g><circle r="13" fill="#55e2c4" fill-opacity=".25"/><circle r="5" fill="#e9fffa" stroke="#55e2c4" stroke-width="2"/></g></g>');
           const head=svg.querySelector('.scope-scan'),trail=head.querySelector('rect');
+          // 扫描右侧只压低背景并保留完整曲线。采样点、游标与读数从始至终对应同一组真实数值。
+          head.insertAdjacentHTML('beforebegin','<rect class="scope-muted" aria-hidden="true" pointer-events="none" y="12" height="'+(h-40)+'" fill="var(--coal)" opacity=".40"/>');
+          const muted=svg.querySelector('.scope-muted');
           const steps=stage>=4?160:1200;
           function sweep(now){
             const progress=Math.max(0,(now-scanStarted)/1050);
-            if(progress>=1){head.remove();scanStarted=null;return;}
+            if(progress>=1){head.remove();muted.remove();scanStarted=null;return;}
             const u=Math.round(progress*steps)/steps, width=Math.min(tail,x(u)-x0);
+            muted.setAttribute('x',x(u));muted.setAttribute('width',x(1)-x(u));
             head.setAttribute('transform','translate('+x(u)+' 0)');
             head.setAttribute('opacity',Math.min(1,(1-progress)*8));
             trail.setAttribute('width',width);trail.setAttribute('x',-width);
@@ -260,6 +303,7 @@
         path.getAnimations().forEach(motion=>motion.cancel());
         path.animate([{strokeDashoffset:1,opacity:.35},{strokeDashoffset:0,opacity:1}],{duration:540,easing:'ease-out'});
       }
+      alignStation(animate);
       get('station').textContent='测点 0'+(stage+1)+' / 06　'+names[stage];
       get('stationTitle').textContent=bypass?'滤波器已旁路':link[1];
       get('description').textContent=bypass?'现在两条曲线重叠，分压后的信号直接送往运放。重新接入 RC 低通，比较细小的高频起伏。':

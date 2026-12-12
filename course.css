@@ -67,7 +67,28 @@ footer a{color:#3b5054}
 .signal-route button[aria-pressed=true]{color:#b03816;background:#fff3ec;border-color:#dc5b33;box-shadow:inset 0 0 0 1px #dc5b33}
 .signal-route button:after{content:"";position:absolute;left:calc(100% + 1px);top:50%;width:26px;height:1px;background:#a4a9a4}
 .signal-route button:before{content:"";position:absolute;left:calc(100% + 14px);top:calc(50% - 3px);width:6px;height:6px;border-right:1px solid #626d6d;border-top:1px solid #626d6d;transform:rotate(45deg);z-index:1}
-.signal-route button:last-child:before,.signal-route button:last-child:after{display:none}
+.signal-route button:last-of-type:before,.signal-route button:last-of-type:after{display:none}
+.signal-route{position:relative}
+.station-frame{position:absolute;pointer-events:none;border:2px solid var(--brand);border-radius:6px;z-index:2}
+.station-frame:after{content:"";position:absolute;bottom:-7px;left:50%;width:10px;height:10px;margin-left:-5px;background:var(--brand);clip-path:polygon(0 0,100% 0,50% 90%)}
+@media(prefers-reduced-motion:no-preference){
+ .signal-route button[aria-pressed=true]{border-color:transparent;box-shadow:none;transition:background-color .25s ease}
+ html[data-turn] :is(#book,#labs):not([hidden]){view-transition-name:lesson-sheet}
+ html[data-turn]::view-transition-group(lesson-sheet){animation-duration:.48s;animation-timing-function:cubic-bezier(.25,.68,.28,1)}
+ html[data-turn]::view-transition-image-pair(lesson-sheet){overflow:hidden;isolation:isolate}
+ html[data-turn]::view-transition-old(lesson-sheet),html[data-turn]::view-transition-new(lesson-sheet){
+   mix-blend-mode:normal;object-fit:cover;object-position:top left;
+   animation-duration:.48s;animation-timing-function:cubic-bezier(.35,.04,.2,1);animation-fill-mode:both;
+ }
+ html[data-turn]::view-transition-old(lesson-sheet){animation-name:sheet-out}
+ html[data-turn]::view-transition-new(lesson-sheet){animation-name:sheet-in}
+ html[data-turn=back]::view-transition-old(lesson-sheet){animation-name:sheet-back-out}
+ html[data-turn=back]::view-transition-new(lesson-sheet){animation-name:sheet-back-in}
+ @keyframes sheet-out{to{transform:translateX(-9%);clip-path:inset(0 91% 0 0);opacity:.5}}
+ @keyframes sheet-in{from{transform:translateX(9%);clip-path:inset(0 0 0 91%)}}
+ @keyframes sheet-back-out{to{transform:translateX(9%);clip-path:inset(0 0 0 91%);opacity:.5}}
+ @keyframes sheet-back-in{from{transform:translateX(-9%);clip-path:inset(0 91% 0 0)}}
+}
 .signal-route svg{width:41px;height:30px;stroke:currentColor;stroke-width:1.85;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .flow-guide{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 9px;font-size:13px;color:#516260}
 #play-chain{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border:1px solid #d0d6ce;border-radius:6px;padding:0 11px;color:#1d4945;background:#fffefa;font-size:13px;white-space:nowrap;font-weight:600}

@@ -304,7 +304,36 @@
     if(location.hash==='#'+id)readURL();
     else location.hash=id;
   }
-  window.addEventListener('hashchange',readURL);
+  // 章节主体共用同一块阅读区域。保留目录、翻页键和顶部导航，
+  // 只让实验台换页。首屏、同章锚点和低动态模式直接按原路由处理。
+  let turn,turnSerial=0;
+  const quiet=matchMedia('(prefers-reduced-motion: reduce)');
+  function turnChapter(){
+    const serial=++turnSerial;
+    turn?.skipTransition();
+    turn=null;
+    const [key,section]=location.hash.slice(1).split('/');
+    const destination=chapters.findIndex(([id])=>id===key);
+    const screen=document.documentElement;
+    delete screen.dataset.turn;
+    if(!document.startViewTransition||quiet.matches||document.hidden||section||
+       destination<0||chapterIndex<0||destination===chapterIndex||scrollY>innerHeight*.4){
+      readURL();
+      return;
+    }
+    screen.dataset.turn=destination>chapterIndex?'forward':'back';
+    const transition=document.startViewTransition(()=>{
+      // 快速连点时，只允许最后一次请求改变目录和正文。
+      if(serial===turnSerial)readURL();
+    });
+    turn=transition;
+    transition.ready.catch(()=>{}); // 用户跳过或浏览器取消捕获时仍会执行路由。
+    transition.finished.finally(()=>{
+      if(turn===transition){delete screen.dataset.turn;turn=null;}
+    });
+  }
+  quiet.addEventListener('change',()=>{if(quiet.matches)turn?.skipTransition()});
+  window.addEventListener('hashchange',turnChapter);
   document.addEventListener('click',e=>{
     const link=e.target.closest('a[href^="#"]');
     if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
