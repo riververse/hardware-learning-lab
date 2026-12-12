@@ -239,7 +239,27 @@
     const target=page+dir;
     return asExperiment(lessons[target]?.id)||'path';
   }
-  function readURL(){
+  // 仅读取白名单中的章节编号。返回入口与实验数据分开，打开首页不会抹掉上次进度。
+  const readingKey='river.hardware.reading.v1';
+  const resume=$('resumeChapter');
+  const titles=new Map(chapters.map(([id,title])=>[id,title]));
+  for(const {id} of lessons)titles.set(asExperiment(id),models[id].name);
+  function remember(chapter){
+    resume.hidden=true;
+    try{
+      if(chapter==='chain'){
+        const last=JSON.parse(localStorage.getItem(readingKey))?.chapter;
+        if(last&&last!=='chain'&&titles.has(last)){
+          resume.href='#'+last;
+          resume.textContent='接着上次读　'+titles.get(last)+'  →';
+          resume.hidden=false;
+        }
+      }else if(titles.has(chapter)){
+        localStorage.setItem(readingKey,JSON.stringify({chapter}));
+      }
+    }catch{/* 无持久存储时仍可正常翻页。 */}
+  }
+  function readURL(offset){
     const [key,part,sub]=location.hash.slice(1).split('/');
     const section=part==='lab'?sub:part;
     const labIndex=lessons.findIndex(l=>l.id===key);
@@ -259,6 +279,16 @@
     $('prev').disabled=!adjacent(-1);
     $('next').disabled=!adjacent(1);
     $('rc-save').hidden=currentID!=='rc';
+    const number=chapterIndex>=0?chapterIndex:labIndex;
+    const total=chapterIndex>=0?chapters.length:lessons.length;
+    const bar=document.querySelector('.reading-line');
+    bar.style.setProperty('--read',String((number+1)/total));
+    remember(chapterIndex>=0?currentID:asExperiment(currentID));
+    for(const [button,step,label] of [['prev',-1,'上一节'],['next',1,'下一节']]){
+      const title=titles.get(adjacent(step));
+      $(button).title=title?label+' · '+title:label;
+      $(button).setAttribute('aria-label',$(button).title);
+    }
     if(activeLab){
       const isHarmonic=currentID==='harmonics';
       $('harmonicActions').hidden=$('harmonicStudy').hidden=!isHarmonic;
@@ -289,45 +319,59 @@
       if(row.bottom>nav.bottom-12)$('aside').scrollTop+=row.bottom-nav.bottom+12;
       else if(row.top<nav.top+12)$('aside').scrollTop-=nav.top-row.top+12;
     }
-    if(priorID!==currentID&&matchMedia('(prefers-reduced-motion: no-preference)').matches){
-      const heading=document.querySelector(activeLab?'.lesson-head':'.course-head');
-      heading.animate?.([{opacity:.65,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],
-        {duration:200,easing:'ease-out'});
+    const anchor=activeLab&&['principle','practice','test'].includes(section)?$(section):null;
+    // 目录重建后，键盘焦点不能落回文档开头。连续翻页时保持上、下一节按钮可操作。
+    if(anchor){
+      anchor.tabIndex=-1;anchor.focus({preventScroll:true});
+    }else if(key==='lesson'||priorID&&priorID!==currentID&&!document.activeElement.closest('.pager')){
+      $('lesson').focus({preventScroll:true});
     }
-    if(activeLab&&['principle','practice','test'].includes(section))$(section).scrollIntoView();
-    else if(key==='lesson')$('lesson').focus();
-    else window.scrollTo(0,0);
+    if(Number.isFinite(offset))window.scrollTo({top:offset,behavior:'instant'});
+    else if(anchor)anchor.scrollIntoView({behavior:quiet.matches||priorID!==currentID?'instant':'smooth'});
+    else window.scrollTo({top:0,behavior:'instant'});
   }
+
+  // 每一条历史记录保存自己的滚动位置。页底翻章和返回只交接可见画面，
+  // 避免浏览器用数千像素长的章节截图进行拉伸，也不播放长距离滚屏。
+  let turn,turnSerial=0;
+  const quiet=matchMedia('(prefers-reduced-motion: reduce)');
+  if('scrollRestoration' in history)history.scrollRestoration='manual';
   function jump(id){
     if(!id)return;
     drawer.close();
-    if(location.hash==='#'+id)readURL();
-    else location.hash=id;
+    if(location.hash==='#'+id){
+      turn?.skipTransition();readURL();return;
+    }
+    history.replaceState({...history.state,coursePosition:scrollY},'');
+    location.hash=id;
   }
-  // 章节主体共用同一块阅读区域。保留目录、翻页键和顶部导航，
-  // 只让实验台换页。首屏、同章锚点和低动态模式直接按原路由处理。
-  let turn,turnSerial=0;
-  const quiet=matchMedia('(prefers-reduced-motion: reduce)');
   function turnChapter(){
     const serial=++turnSerial;
-    turn?.skipTransition();
-    turn=null;
-    const [key,section]=location.hash.slice(1).split('/');
-    const destination=chapters.findIndex(([id])=>id===key);
+    turn?.skipTransition();turn=null;
+    const [key,part]=location.hash.slice(1).split('/');
+    const next=part==='lab'?key+'/lab':key||'chain';
+    const prev=chapterIndex>=0?currentID:asExperiment(currentID);
+    const offset=history.state?.coursePosition;
     const screen=document.documentElement;
     delete screen.dataset.turn;
-    if(!document.startViewTransition||quiet.matches||document.hidden||section||
-       destination<0||chapterIndex<0||destination===chapterIndex||scrollY>innerHeight*.4){
-      readURL();
+    if(next===prev||!titles.has(next)||quiet.matches||document.hidden){
+      readURL(offset);return;
+    }
+    const backwards=chapterIndex>=0&&chapters.some(([id])=>id===next)
+      ?chapters.findIndex(([id])=>id===next)<chapterIndex
+      :chapterIndex<0&&lessons.findIndex(l=>l.id===key)<page;
+    if(!document.startViewTransition){
+      readURL(offset);
+      $(activeLab?'labs':'book').animate?.([{opacity:.48,transform:'translateY(5px)'},{opacity:1,transform:'none'}],
+        {duration:220,easing:'ease-out'});
       return;
     }
-    screen.dataset.turn=destination>chapterIndex?'forward':'back';
+    screen.dataset.turn=scrollY>64||offset>64?'deep':backwards?'back':'forward';
     const transition=document.startViewTransition(()=>{
-      // 快速连点时，只允许最后一次请求改变目录和正文。
-      if(serial===turnSerial)readURL();
+      if(serial===turnSerial)readURL(offset);
     });
     turn=transition;
-    transition.ready.catch(()=>{}); // 用户跳过或浏览器取消捕获时仍会执行路由。
+    transition.ready.catch(()=>{}); // 截图被跳过时，浏览器仍会执行切页回调。
     transition.finished.finally(()=>{
       if(turn===transition){delete screen.dataset.turn;turn=null;}
     });
@@ -336,10 +380,10 @@
   window.addEventListener('hashchange',turnChapter);
   document.addEventListener('click',e=>{
     const link=e.target.closest('a[href^="#"]');
-    if(!link||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+    if(!link||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
     if(link.classList.contains('skip')){e.preventDefault();$('lesson').focus();return;}
-    if(link.closest('#drawer'))drawer.close();
-    if(link.hash===location.hash){e.preventDefault();readURL();}
+    if(!titles.has(link.hash.slice(1).split('/')[0]))return;
+    e.preventDefault();jump(link.hash.slice(1));
   });
   $('prev').onclick=()=>jump(adjacent(-1));
   $('next').onclick=()=>jump(adjacent(1));
@@ -430,8 +474,11 @@
   }
   $('notebook').onclick=()=>notebook();
   if(location.protocol!=='file:'&&location.pathname.startsWith('/hardware-learning-lab/')){
-    // 在线部署与整站预览使用同级路径，直接打开本地 HTML 时使用公开网址。
+    // 站点之间使用同级路径，直接打开本机文件时回到首页源码目录。
     document.querySelectorAll('.brand,.back-home').forEach(a=>a.href='/signal-learning-lab/start/');
   }
-  readURL();
+  if(location.protocol==='file:'){
+    for(const link of document.querySelectorAll('.brand,.back-home'))link.href='../首页/index.html';
+  }
+  readURL(history.state?.coursePosition);
 })();

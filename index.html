@@ -8,7 +8,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%23d64c26' stroke-width='3' d='M1 10Q7 4 16 8T31 6M1 17Q7 11 16 15T31 13M1 24Q7 18 16 22T31 20'/%3E%3C/svg%3E">
   <meta name="theme-color" content="#f9f8f4">
   <link rel="stylesheet" href="circuit-lab.css?v=3">
-  <link rel="stylesheet" href="course.css?v=6">
+  <link rel="stylesheet" href="course.css?v=7">
   <link rel="stylesheet" href="rc-bench.css?v=3">
   <link rel="stylesheet" href="component-book.css?v=3">
   <link rel="stylesheet" href="first-problem.css?v=3">
@@ -20,13 +20,13 @@
   <script defer src="circuit-models.js?v=3"></script>
   <script defer src="circuit-diagrams.js?v=3"></script>
   <script defer src="circuit-plots.js?v=3"></script>
-  <script defer src="circuit-lab.js?v=5"></script>
+  <script defer src="circuit-lab.js?v=6"></script>
 </head>
 <body>
   <a class="skip" href="#lesson">跳到正文</a>
   <header class="mast">
     <div class="wrap mast-in">
-      <a class="brand" href="https://riververse.github.io/signal-learning-lab/start/" aria-label="回到 RIVER 总封面">
+      <a class="brand" href="/signal-learning-lab/start/" aria-label="回到 RIVER 总封面">
         <svg viewBox="0 0 32 24" width="31" height="24" aria-hidden="true"><path d="M1 7Q6 1 16 5T31 3M1 14Q6 8 16 12T31 10M1 21Q6 15 16 19T31 17"/></svg>RIVER
       </a>
       <a class="division" href="#chain">硬件学习实验室</a>
@@ -52,13 +52,15 @@
     <main id="lesson" tabindex="-1">
       <div class="course-rail">
         <button id="mobileMenu"><i data-icon="list"></i>目录</button>
-        <span id="chapterTag"></span>
+        <span id="chapterTag" aria-live="polite" aria-atomic="true"></span>
+        <span class="reading-line" aria-hidden="true"></span>
         <div class="pager">
           <button id="prev" aria-label="上一节" title="上一节"><i data-icon="left"></i></button>
           <button id="next" aria-label="下一节" title="下一节"><i data-icon="right"></i></button>
         </div>
       </div>
       <nav class="quick-labs" aria-label="直达实验"><a href="#rc">RC 滤波</a><a href="#harmonics">谐波合成</a><a href="#path">9 项实验 <i data-icon="arrow"></i></a></nav>
+      <a id="resumeChapter" hidden></a>
       <div id="book">
         <header class="course-head"><h1 id="chapterTitle"></h1><p id="chapterIntro"></p></header>
         <div id="pages"></div>
@@ -110,7 +112,7 @@
         <button id="continue"></button>
       </section>
       </div>
-      <footer><span>教学模型使用计算值，学习记录保存在当前浏览器。</span><a href="https://riververse.github.io/signal-learning-lab/start/" class="back-home">返回江河奔涌</a><a href="https://github.com/riververse/hardware-learning-lab">硬件站源代码 ↗</a></footer>
+      <footer><span>教学模型使用计算值，学习记录保存在当前浏览器。</span><a href="/signal-learning-lab/start/" class="back-home">返回江河奔涌</a><a href="https://github.com/riververse/hardware-learning-lab">硬件站源代码 ↗</a></footer>
     </main>
   </div>
   <dialog id="drawer" aria-labelledby="drawerTitle">

@@ -73,22 +73,28 @@ footer a{color:#3b5054}
 .station-frame:after{content:"";position:absolute;bottom:-7px;left:50%;width:10px;height:10px;margin-left:-5px;background:var(--brand);clip-path:polygon(0 0,100% 0,50% 90%)}
 @media(prefers-reduced-motion:no-preference){
  .signal-route button[aria-pressed=true]{border-color:transparent;box-shadow:none;transition:background-color .25s ease}
- html[data-turn] :is(#book,#labs):not([hidden]){view-transition-name:lesson-sheet}
- html[data-turn]::view-transition-group(lesson-sheet){animation-duration:.48s;animation-timing-function:cubic-bezier(.25,.68,.28,1)}
- html[data-turn]::view-transition-image-pair(lesson-sheet){overflow:hidden;isolation:isolate}
- html[data-turn]::view-transition-old(lesson-sheet),html[data-turn]::view-transition-new(lesson-sheet){
-   mix-blend-mode:normal;object-fit:cover;object-position:top left;
-   animation-duration:.48s;animation-timing-function:cubic-bezier(.35,.04,.2,1);animation-fill-mode:both;
- }
- html[data-turn]::view-transition-old(lesson-sheet){animation-name:sheet-out}
- html[data-turn]::view-transition-new(lesson-sheet){animation-name:sheet-in}
- html[data-turn=back]::view-transition-old(lesson-sheet){animation-name:sheet-back-out}
- html[data-turn=back]::view-transition-new(lesson-sheet){animation-name:sheet-back-in}
- @keyframes sheet-out{to{transform:translateX(-9%);clip-path:inset(0 91% 0 0);opacity:.5}}
- @keyframes sheet-in{from{transform:translateX(9%);clip-path:inset(0 0 0 91%)}}
- @keyframes sheet-back-out{to{transform:translateX(9%);clip-path:inset(0 0 0 91%);opacity:.5}}
- @keyframes sheet-back-in{from{transform:translateX(-9%);clip-path:inset(0 91% 0 0)}}
+ /* 只淡出当前视口，保持读者视线稳定。短标记沿目录移动，章节高度不参与插值。 */
+ html[data-turn]::view-transition-group(root){animation-duration:.27s}
+ html[data-turn]::view-transition-old(root){animation:read-out .27s ease-out both;mix-blend-mode:normal}
+ html[data-turn]::view-transition-new(root){animation:read-in .27s ease-out both;mix-blend-mode:normal}
+ html[data-turn]:not([data-turn=deep]) #chapters a[aria-current]:before{view-transition-name:chapter-mark}
+ html[data-turn]::view-transition-group(chapter-mark){animation-duration:.34s;animation-timing-function:cubic-bezier(.2,.75,.23,1)}
+ html[data-turn]:not([data-turn=deep]) .course-rail{view-transition-name:reading-rail}
+ html[data-turn]::view-transition-group(reading-rail){animation-duration:.25s}
+ @keyframes read-out{to{opacity:0}}
+ @keyframes read-in{from{opacity:0}to{opacity:1}}
+ .reading-line{transition:transform .36s cubic-bezier(.22,.75,.23,1)}
 }
+#chapters a[aria-current]{position:relative}
+#chapters a[aria-current]:before{content:"";position:absolute;left:0;width:3px;height:55%;background:var(--brand);border-radius:3px}
+#resumeChapter{display:inline-flex;align-items:center;min-height:42px;font-size:14px;font-weight:600;color:#25645b;text-decoration:underline;text-underline-offset:4px}
+#resumeChapter[hidden]{display:none}
+.course-rail{position:relative;padding:0 0 9px;margin:0 0 13px;border-bottom:1px solid var(--line)}
+.reading-line{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--brand);transform-origin:left;transform:scaleX(var(--read,0));pointer-events:none}
+#lesson:focus,.chapter:focus,.quiz:focus{outline:none}
+#principle,#practice,#test{scroll-margin-top:62px}
+.pager button{min-width:42px;min-height:40px}
+@media(max-width:700px){.pager button{min-height:44px;min-width:44px}}
 .signal-route svg{width:41px;height:30px;stroke:currentColor;stroke-width:1.85;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .flow-guide{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 9px;font-size:13px;color:#516260}
 #play-chain{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;border:1px solid #d0d6ce;border-radius:6px;padding:0 11px;color:#1d4945;background:#fffefa;font-size:13px;white-space:nowrap;font-weight:600}
