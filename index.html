@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>电路与信号 · RIVER 硬件学习实验室</title>
+  <meta name="description" content="九个可以调参数的模拟电路实验。从方波的时域与频域出发，学习阻抗、滤波、运放、采样、去耦，用原理图和示波器验证。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%23245b93' stroke-width='3' d='M1 10Q7 4 16 8T31 6M1 17Q7 11 16 15T31 13M1 24Q7 18 16 22T31 20'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="circuit-lab.css">
+  <script defer src="circuit-lessons.js"></script>
+  <script defer src="circuit-models.js"></script>
+  <script defer src="circuit-diagrams.js"></script>
+  <script defer src="circuit-plots.js"></script>
+  <script defer src="circuit-lab.js"></script>
+</head>
+<body>
+  <a class="skip" href="#lesson">跳到当前实验</a>
+  <header class="mast">
+    <div class="wrap mast-in">
+      <a class="brand" href="https://riververse.github.io/signal-learning-lab/start/" aria-label="回到 RIVER 总封面">
+        <svg viewBox="0 0 32 24" width="31" height="24" aria-hidden="true"><path d="M1 7Q6 1 16 5T31 3M1 14Q6 8 16 12T31 10M1 21Q6 15 16 19T31 17"/></svg>RIVER
+      </a>
+      <a class="division" href="./index.html">硬件学习实验室</a>
+      <nav aria-label="实验室导航">
+        <a href="#principle" class="back">本节原理图 <i data-icon="chip"></i></a>
+        <button id="notebook"><i data-icon="book"></i>实验记录<span id="n-count" hidden></span></button>
+      </nav>
+    </div>
+  </header>
+  <noscript>请在浏览器里启用 JavaScript，以便运行交互实验。</noscript>
+  <div class="wrap layout">
+    <aside id="aside" aria-label="九节学习路线">
+      <div class="route-title"><h2>学习路线</h2><span id="progressText"></span></div>
+      <div id="progress" aria-hidden="true"></div>
+      <nav id="route" aria-label="选择实验"></nav>
+      <p class="aside-tip"><i data-icon="checkCircle"></i>答对课后自测点亮进度</p>
+      <a class="topic-link" href="#practice"><i data-icon="scope"></i>示波器观察要点 <i data-icon="external"></i></a>
+    </aside>
+    <main id="lesson" tabindex="-1">
+      <div class="lesson-head">
+        <div class="tag-row">
+          <button id="mobileMenu"><i data-icon="list"></i>学习路线</button>
+          <span id="lessonIndex"></span><span id="category"></span>
+        </div>
+        <div class="pager">
+          <button id="prev" aria-label="上一节" title="上一节"><i data-icon="left"></i></button>
+          <button id="next" aria-label="下一节" title="下一节"><i data-icon="right"></i></button>
+        </div>
+        <h1 id="question"></h1>
+        <p class="lead" id="lead"></p>
+      </div>
+      <section class="instrument" aria-label="交互实验台">
+        <div class="plots">
+          <figure id="plot0"></figure>
+          <figure id="plot1"></figure>
+        </div>
+        <div class="panel">
+          <div class="panelTitle"><h2><i data-icon="sliders"></i>实验参数</h2><button id="reset"><i data-icon="reset"></i>重置</button></div>
+          <div id="params"></div>
+          <dl id="metrics"></dl>
+          <button id="record" class="primary"><i data-icon="bookmark"></i>记录这次实验</button>
+        </div>
+        <div class="readout"><i data-icon="bulb"></i><h2>观察</h2><p id="insight"></p></div>
+      </section>
+      <div class="section-nav"><a href="#principle">电路原理</a><a href="#practice">动手验证</a><a href="#test">课后自测</a></div>
+      <section id="principle" class="chapter">
+        <div>
+          <h2>读懂电路</h2>
+          <p id="idea"></p>
+          <div id="equation"></div>
+        </div>
+        <figure id="diagram"></figure>
+      </section>
+      <section id="practice" class="chapter">
+        <div><h2>动手验证</h2><p id="exercise"></p></div>
+        <div class="scope-note"><i data-icon="scope"></i><strong>示波器观察要点</strong><p id="tip"></p></div>
+      </section>
+      <section id="test" class="quiz">
+        <div class="quiz-title"><h2>课后自测</h2><span id="test-state"></span></div>
+        <h3 id="prompt"></h3>
+        <div id="options" role="group" aria-labelledby="prompt"></div>
+        <p id="feedback" role="status"></p>
+        <button id="continue"></button>
+      </section>
+      <footer><span>理想化教学模型，读数为计算值。学习记录只存在当前浏览器。</span><a href="https://github.com/riververse/hardware-learning-lab">硬件站源代码 ↗</a></footer>
+    </main>
+  </div>
+  <dialog id="drawer" aria-labelledby="drawerTitle">
+    <div class="drawer-top"><h2 id="drawerTitle"></h2><button id="close" aria-label="关闭"><i data-icon="close"></i></button></div>
+    <div id="drawerBody"></div>
+  </dialog>
+</body>
+</html>
