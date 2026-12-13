@@ -7,7 +7,8 @@
 ## 先做一次测量
 
 1. 从[六级信号链](https://riververse.github.io/hardware-learning-lab/#chain)的“电容滤波”开始。拖动波形上的时间游标，同时读出本级输入和输出。键盘可用方向键微调，按住 Shift 跨十格。切到 ADC 或单片机时，游标会对齐最近的采样点。
-2. 断开再接入 RC 低通。换到频谱看 100 Hz 信号与 2 kHz 干扰的峰值，比较它们的变化比例。
+2. 断开再接入 RC 低通。换到频谱看 100 Hz 信号与 2 kHz 干扰的峰值，比较它们的变化比例。把橙色探头拖到另一个焊盘，或点“逐级演示”，看干扰如何传到下一级。
+   回到测点 03，换成 100 nF 电容，记下截止频率。点击“用 100 nF 做 RC 实验”可带入这组电阻、电容，单独检查 2 kHz 分量。在此测点点“下一章”也能带着这组参数去了解电容。
 3. 进入[分压实验](https://riververse.github.io/hardware-learning-lab/#divider)，断开负载，点“设为对照”。再接入负载，比较节点电压。九项实验都能分别保留一组对照，在本页内切换课程仍然有效。刷新网页会清除临时对照，长期保存请用“记录这次实验”。
 4. 从[学习路线](https://riververse.github.io/hardware-learning-lab/#path)继续最早还没答对的专项自测。左上角 RIVER 和页底的“返回江河奔涌”都会回到[总首页](https://riververse.github.io/signal-learning-lab/start/)。
 

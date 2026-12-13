@@ -24,13 +24,19 @@
     keys.className = 'cb-keys';
     keys.innerHTML = labels.map((l, i) => button(l, i, initial)).join('');
     parent.replaceChildren(keys);
-    keys.addEventListener('click', e => {
-      const b = e.target.closest('button');
-      if (!b) return;
+    function choose(index) {
+      const b=keys.children[index];
+      if(!b)return;
       for (const item of keys.children) item.setAttribute('aria-pressed', String(item === b));
-      onSelect(+b.value);
+      onSelect(index);
+    }
+    keys.addEventListener('click', e => {
+      const b=e.target.closest('button');
+      if(!b||b.getAttribute('aria-pressed')==='true')return;
+      choose(+b.value);
     });
-    onSelect(initial);
+    choose(initial);
+    return choose;
   }
 
   // 绘制横轴为时间的归一化曲线。幅度示意图使用固定量程，避免滑动时自动缩放掩盖差异。
@@ -161,18 +167,36 @@
   ];
 
   /** 挂载十个元件示例，切换元件时换入对应的电路假设、单个控制量和图形。 */
+  // 进入元件页时可从信号链带入电容。元件图中单独施加一条 2 kHz 正弦，
+  // 因而归一化增益、滞后角与上一页的干扰分量完全相同。独立进课保留原始例题。
+  function linkedCapacitor(part,cap){
+    const ratio=n=>turnRatio*n;
+    const turnRatio=2*pi*2000*15800*1e-9;
+    return {...part,min:1,max:220,init:cap,unit:k=>k+' nF',
+      target:['rc','带入 RC 实验'],
+      names:['2 kHz 输入','电容电压'],
+      hint:k=>'沿用测点 03 的 15.8 kΩ。单独观察 2 kHz 正弦波，振幅保留 '+
+        fmt(100/Math.hypot(1,ratio(k)),1)+'%，输出滞后 '+fmt(Math.atan(ratio(k))*180/pi,1)+'°。',
+      response:(x,k)=>Math.sin(x-Math.atan(ratio(k)))/Math.hypot(1,ratio(k))
+    };
+  }
   globalThis.mountComponents = root => {
     root.innerHTML = '<div class="cb-book">' +
       '<div class="cb-parts"></div><div class="cb-example"></div></div>';
     const area = $(root, 'example');
-    select($(root, 'parts'), parts.map(p => '<b>' + p.mark + '</b>' + p.name), '选择元件', index => {
-      const p = parts[index];
+    const values=new Map();
+    let linkedPart;
+    const choose=select($(root, 'parts'), parts.map(p => '<b>' + p.mark + '</b>' + p.name), '选择元件', index => {
+      const p = index===1&&linkedPart?linkedPart:parts[index];
       area.innerHTML = '<div><h3>' + p.title + '</h3><p>' + p.effect + '</p><p class="cb-uses"><strong>常用场景</strong>' +
         p.uses + '</p>' + link(...p.target) + '</div><div><div class="cb-chart"></div>' +
         control(p.label, p.min || 1, p.max, p.init) + '<p class="cb-hint"></p></div>';
       const range = area.querySelector('input');
+      if(values.has(index))range.value=values.get(index);
       function update() {
         const k = +range.value;
+        values.set(index,k);
+        if(index===1&&linkedPart)area.querySelector('a').dataset.cap=k;
         reading(range, p.unit(k));
         const input = u => (p.input || Math.sin)(4 * pi * u, k), response = u => p.response(4 * pi * u, k);
         const positive = ['BJT', 'MOS'].includes(p.mark), center = positive ? 148 : 86, scale = positive ? 124 : 62;
@@ -187,7 +211,21 @@
       }
       range.addEventListener('input', update);
       update();
+      if(!document.documentElement.dataset.turn&&!matchMedia('(prefers-reduced-motion: reduce)').matches && area.animate){
+        $(area,'chart').querySelector('svg').animate(
+          [{clipPath:'inset(0 98% 0 0)'},{clipPath:'inset(0 0 0 0)'}],
+          {duration:480,easing:'cubic-bezier(.2,.7,.24,1)'});
+        area.querySelector('h3').animate([{opacity:.25,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:230});
+      }
     });
+    // 只有从第一章明确前进才改选元件，后退、书签、打开记录不会触发。
+    return (stage,cap)=>{
+      const target=[0,0,1,6,8,8][stage];
+      if(target===1&&cap){
+        linkedPart=linkedCapacitor(parts[1],cap);values.set(1,cap);
+      }
+      choose(target);
+    };
   };
 
   /** 用两条独立纵轴对比激励与响应，固定横轴为 0 至 5 ms。 */

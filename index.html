@@ -12,15 +12,29 @@
   <link rel="stylesheet" href="rc-bench.css?v=4">
   <link rel="stylesheet" href="component-book.css?v=3">
   <link rel="stylesheet" href="first-problem.css?v=3">
+  <link rel="stylesheet" href="workbench.css?v=1">
   <script defer src="circuit-lessons.js?v=3"></script>
   <script defer src="rc-bench.js?v=4"></script>
-  <script defer src="component-book.js?v=3"></script>
+  <script defer src="component-book.js?v=4"></script>
   <script defer src="first-problem.js?v=3"></script>
-  <script defer src="course.js?v=8"></script>
+  <script defer src="course.js?v=10"></script>
   <script defer src="circuit-models.js?v=3"></script>
   <script defer src="circuit-diagrams.js?v=3"></script>
   <script defer src="circuit-plots.js?v=3"></script>
-  <script defer src="circuit-lab.js?v=6"></script>
+  <script defer src="circuit-lab.js?v=8" blocking="render"></script>
+<style>
+/* 从江河奔涌的插画进入真实操作面。只在支持同源跨文档转场的浏览器接续，
+   不拦截正常链接、前进后退或实验站自身的章节切换。 */
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  :root:not([data-turn]) .chain-figure{view-transition-name:river-plate}
+  :root:not([data-turn])::view-transition-group(river-plate){z-index:4;animation-duration:.74s;animation-timing-function:cubic-bezier(.26,.68,.2,1)}
+  :root:not([data-turn])::view-transition-old(river-plate){animation:river-out .44s .06s both;mix-blend-mode:normal;object-fit:contain}
+  :root:not([data-turn])::view-transition-new(river-plate){animation:river-in .54s .15s both;mix-blend-mode:normal;object-fit:contain}
+  @keyframes river-in{from{opacity:0}to{opacity:1}}
+  @keyframes river-out{to{opacity:0}}
+}
+</style>
 </head>
 <body>
   <a class="skip" href="#lesson">跳到正文</a>

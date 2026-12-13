@@ -198,7 +198,7 @@
   const drawer=$('drawer');
   const {chapters,pathTable,signalChain,harmonicPanel}=HardwareCourse;
   const pages=new Map();
-  let currentID,chapterIndex,rcAPI,activeLab=false;
+  let currentID,chapterIndex,rcAPI,followComponent,pendingLink,activeLab=false;
   const harmonicsView=harmonicPanel($('harmonicActions'),$('harmonicStudy'),delta=>{
     Object.assign(state.harmonics,delta);
     refresh();
@@ -219,7 +219,7 @@
       pages.set(id,root);
       switch(id){
         case 'chain':signalChain(root);break;
-        case 'components':mountComponents(root);break;
+        case 'components':followComponent=mountComponents(root);break;
         case 'basics':mountBasics(root);break;
         case 'rc':rcAPI=mountRC(root);break;
         case 'board':mountBoard(root);break;
@@ -266,6 +266,10 @@
     const index=key==='harmonics'&&part==='lab'?-1:chapters.findIndex(([id])=>id===key);
     chapterIndex=index<0&&labIndex<0?0:index;
     const priorID=currentID;
+    // 交接数据只消费一次。上一条点击若已被浏览器后退或再次翻页取代，
+    // 目标地址会不一致，此时沿用页面本身保存的参数。
+    const handoff=pendingLink;
+    pendingLink=null;
     currentID=chapterIndex>=0?chapters[chapterIndex][0]:key;
     activeLab=labIndex>=0;
     document.querySelector('.quick-labs').hidden=currentID!=='chain';
@@ -307,6 +311,14 @@
       $('chapterTitle').textContent=chapter[2];
       $('chapterIntro').textContent=chapter[3];
       mountChapter(currentID);
+      if(handoff?.to===currentID&&handoff.from===priorID){
+        if(currentID==='components'){
+          followComponent(handoff.stage,handoff.cap);
+        }else if(currentID==='rc'){
+          rcAPI.restore({wave:'sine',r:15.8,c:handoff.cap,f:2000,cursor:250});
+          $('chapterIntro').textContent='初始值来自上一页的 15.8 kΩ 和 '+handoff.cap+' nF。先单独观察 2 kHz 分量，再改动参数比较电阻与电容两端的电压。';
+        }
+      }
       const next=chapters[chapterIndex+1];
       $('turnPage').href='#'+(next?next[0]:'path');
       $('turnPage').innerHTML=(next?'下一章　'+next[1]:'回到九阶段学习路线')+icon('arrow');
@@ -336,11 +348,23 @@
   let turn,turnSerial=0;
   const quiet=matchMedia('(prefers-reduced-motion: reduce)');
   if('scrollRestoration' in history)history.scrollRestoration='manual';
-  function jump(id){
+  // 普通目录翻页不覆盖手动选择。直接从元件进入滤波实验时才带入电容值。
+  // 首章的下一章按探头选择对应的元件，形成「电路 → 元件 → 波形」的观察路径。
+  function jump(id,source=null){
     if(!id)return;
     drawer.close();
     if(location.hash==='#'+id){
       turn?.skipTransition();readURL();return;
+    }
+    pendingLink=null;
+    const selection=pages.get('chain')?.querySelector('[data-cap][aria-pressed=true]');
+    const cap=Number(selection?.dataset.cap);
+    if(currentID==='chain'&&id==='components'&&['next','turnPage'].includes(source?.id)){
+      pendingLink={from:currentID,to:id,stage:+pages.get('chain').dataset.tap,cap};
+    }else if(id==='rc'&&source?.id==='explore'&&currentID==='chain'){
+      pendingLink={from:currentID,to:id,cap};
+    }else if(id==='rc'&&source?.dataset.cap&&currentID==='components'){
+      pendingLink={from:currentID,to:id,cap:+source.dataset.cap};
     }
     history.replaceState({...history.state,coursePosition:scrollY},'');
     location.hash=id;
@@ -383,10 +407,10 @@
     if(!link||e.defaultPrevented||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
     if(link.classList.contains('skip')){e.preventDefault();$('lesson').focus();return;}
     if(!titles.has(link.hash.slice(1).split('/')[0]))return;
-    e.preventDefault();jump(link.hash.slice(1));
+    e.preventDefault();jump(link.hash.slice(1),link);
   });
   $('prev').onclick=()=>jump(adjacent(-1));
-  $('next').onclick=()=>jump(adjacent(1));
+  $('next').onclick=()=>jump(adjacent(1),$('next'));
   $('continue').onclick=()=>jump(adjacent(1)||'path');
   function open(title,content){
     $('drawerTitle').textContent=title;

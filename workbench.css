@@ -1,0 +1,181 @@
+/* 薄铜走线、探头和双通道示波器共用一块实验台。
+   焊盘和波形都按浏览器真实测得的容器坐标定位，面板缩放时不做整体拉伸。 */
+:root {--bus:#607c76;--rust:#ac3e19;--paper-grid:#365e5118}
+body:has([data-chapter=chain]:not([hidden])) .course-head h1{font-size:clamp(29px,2.8vw,43px);letter-spacing:-.02em;line-height:1.24}
+body:has([data-chapter=chain]:not([hidden])) .course-head{margin:15px 0 19px}
+.scope-board{
+ position:relative;isolation:isolate;border:1px solid #cbd4cc;border-bottom:none;border-radius:12px 12px 0 0;
+ background:radial-gradient(circle at 1px 1px,var(--paper-grid) .75px,transparent .9px) 0 0 / 11px 11px,#edf1e9;
+ padding:9px 16px 13px;
+}
+.scope-board::before,.scope-board::after{content:"";width:6px;height:6px;border-radius:50%;border:1px solid #acbeb3;
+ background:linear-gradient(135deg,#f6f7f3 42%,#9aaea5 42% 55%,#e5eae4 55%);position:absolute;bottom:9px}
+.scope-board::before{left:10px}.scope-board::after{right:10px}
+.scope-board .flow-guide{margin:0 0 2px;line-height:1.4;padding-inline:5px}
+.flow-guide b{color:#1a433c;font-size:14px;padding-left:17px;position:relative}
+.flow-guide b::before{position:absolute;top:50%;transform:translateY(-50%);left:0;content:"";width:7px;height:7px;border-radius:100%;background:#176c5b;box-shadow:0 0 0 3px #176c5b17}
+#play-chain{background:#fcfcf8;border:1px solid #baccc0;border-radius:5px;box-shadow:0 2px #2b504412;min-height:34px;color:#1b4d44}
+#play-chain[aria-pressed=true]{background:#20453f;color:white}
+#play-chain:active{transform:translateY(1px);box-shadow:none}
+.scope-board .signal-route{position:relative;isolation:isolate;gap:0;margin:0;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.scope-board .signal-route [data-stage]{
+ padding:15px 0 5px;border:0;border-radius:6px;gap:1px;line-height:1.45;min-width:0;
+ transition:color .22s ease,background .22s ease;
+ color:#34504e;background:transparent;box-shadow:none;cursor:grab;
+}
+.scope-board .signal-route button:active{transform:none}
+.scope-board .signal-route [data-stage]::before,.scope-board .signal-route [data-stage]::after{display:none}
+.scope-board .signal-route button small{position:static;font-size:11px;color:#5c736b;margin-right:7px;letter-spacing:.04em}
+.node-label{display:flex;align-items:baseline;justify-content:center;white-space:nowrap}
+.scope-board .node-diagram{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:38px;isolation:isolate}
+.scope-board .node-diagram::before,.scope-board .node-diagram::after{
+ content:"";position:absolute;height:1.5px;top:calc(50% - .75px);width:calc(50% - 15px);background:var(--bus);z-index:-1
+}
+.scope-board .node-diagram::before{left:0}.scope-board .node-diagram::after{right:0}
+.scope-board [data-stage="0"] .node-diagram::before{left:8px;width:calc(50% - 23px)}
+.scope-board [data-stage="5"] .node-diagram::after{right:8px;width:calc(50% - 23px)}
+.scope-board .node-diagram svg{width:39px;height:31px;color:inherit;stroke-width:1.85}
+.signal-route .test-pad{
+ position:absolute;left:81%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%);border-radius:50%;
+ border:1px solid #51786c;background:#658178;box-shadow:inset 0 0 0 2.5px #edf1e9
+}
+.scope-board .signal-route [data-stage][aria-pressed=true]{background:linear-gradient(to bottom,#ffefdd11,#fee4cf 60%,#f6dfccdd);color:#a43515}
+.scope-board .signal-route [aria-pressed=true] .node-label{font-weight:700}
+.scope-board .signal-route [aria-pressed=true] small{color:inherit}
+.scope-board .signal-route [aria-pressed=true] .test-pad{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 2.5px #fcecdc,0 0 0 4px #d4522322}
+.scope-board .ripple-meter{width:69%;padding:0 0 5px;font-weight:600;font-size:13px;color:#395f55}
+.scope-board .ripple-meter:after{background:#4566581e;height:2px}
+.scope-board .ripple-meter b{height:2px}
+.scope-board .signal-route .in-tour[aria-pressed=true]{background:linear-gradient(to right,#d65b2d,#d65b2d) left bottom/0 2px no-repeat,#fcede0}
+[data-filter="off"] [data-stage="2"] .node-diagram svg{color:#8b6f63}
+.scope-board .signal-route .board-rail{position:absolute;pointer-events:none;width:100%;height:100%;inset:0;z-index:1;overflow:visible;stroke:var(--bus);stroke-width:1.5}
+.board-rail .loopback{stroke-dasharray:none}
+.scope-board .signal-route .board-current{stroke:#cd4419;stroke-width:2.4;stroke-dasharray:3 97;stroke-dashoffset:3;opacity:0}
+@media (prefers-reduced-motion:no-preference){
+ .scope-board .signal-route:not(.moving-tip) .board-current{animation:travel-line 3.9s cubic-bezier(.42,0,.25,1) 2}
+ @keyframes travel-line{0%{stroke-dashoffset:3;opacity:0}6%,56%{opacity:1}67%,100%{stroke-dashoffset:-97;opacity:0}}
+}
+@media (hover:hover){
+ .scope-board .signal-route button:not([aria-pressed=true]):hover{background:#fffefaad;color:#0c5d51}
+}
+.meter-tip{position:absolute;left:0;top:0;z-index:2;width:0;height:0;pointer-events:none}
+.scope-board .meter-tip svg{
+ position:absolute;right:0;bottom:0;width:61px;height:auto;stroke:none;overflow:visible;
+ pointer-events:auto;touch-action:none;cursor:grab;filter:drop-shadow(-1px 2px 1.4px #47211438)
+}
+.meter-tip svg path:last-child{stroke-dasharray:none}
+.signal-route.moving-tip *{cursor:grabbing!important}
+[data-chapter=chain] .chain-desk{border-radius:0 0 12px 12px;background:#fffefa;grid-template-columns:minmax(0,1fr) clamp(262px,30%,316px);box-shadow:0 7px 14px #192c2810}
+.chain-desk .chain-figure{background:radial-gradient(ellipse at 35% 45%,#183338 0%,#102329 85%);--coal:#142930}
+.chain-figure .chain-wave{height:clamp(206px,16vw,278px)}
+.chain-figure .chain-wave .major{stroke:#41575d}
+.chain-figure .chain-wave .faint{stroke:#2a4046}
+.chain-figure .chain-wave .after{filter:drop-shadow(0 0 3px #58e3c556)}
+.chain-figure .chain-wave .probe-line{stroke-width:1.1}
+.chain-figure .chain-wave .probe circle{stroke:#e3f1eb;stroke-width:1.4}
+.chain-figure .legend .key{border-radius:2px}
+.chain-controls{padding:16px clamp(14px,1.4vw,22px);min-width:0}
+.chain-controls p{min-height:0;margin:5px 0 12px;line-height:1.62}
+.chain-controls #bypass{margin-top:0;padding:5px 0;min-height:42px}
+.chain-controls .noise-track{margin:2px 0 5px}
+.chain-controls input[type=range]{height:28px}
+#cap-bank{border-top:1px solid var(--line);padding:8px 0 4px;font-size:13px;line-height:1.4;font-weight:600}
+#cutoff{float:right;color:#4e655f;font-weight:500}
+.cap-options{clear:both;display:flex;align-items:stretch;gap:6px;margin-top:7px}
+.cap-options button{justify-content:center;flex:1;background:#f6f6f1;border:1px solid #d8ded4;min-height:34px;color:#34534d;font:600 13px/1 var(--mono);border-radius:5px}
+.cap-options button[aria-pressed=true]{background:#fff1e4;border-color:#d46346;color:#a83919}
+.cap-options button:hover{border-color:#b3694c}
+#explore{line-height:1.45;padding-block:10px}
+[data-chapter=chain] .chain-read{font-size:14px;padding-top:13px}
+@media(max-width:990px){
+ .scope-board .meter-tip svg{width:54px}
+ .scope-board .node-diagram svg{width:32px}
+ .scope-board .signal-route button small{margin-right:4px}
+}
+@media(max-width:740px){
+ .chain-figure .chain-wave{height:clamp(159px,41vw,204px)}
+ .chain-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;padding:10px 15px 15px}
+ .chain-controls #cap-bank{grid-column:1/-1;margin-top:4px}
+ .cap-options button{min-height:38px}
+ .chain-controls .noise-track{margin:0}
+ .chain-controls #bypass{min-height:54px;padding:1px 0;align-items:center;border:0;justify-content:center}
+ .chain-controls header{align-items:baseline}
+ .chain-controls #description{min-height:0}
+ .chain-controls .mix-row{font-size:13px}
+ .chain-controls .noise-track input{width:100%}
+ .scope-board .signal-route [data-stage]{font-size:13px}
+ .scope-board{padding-inline:8px}
+ .scope-board .flow-guide{padding-inline:4px}
+ .scope-board .flow-guide b{font-size:13px}
+ .scope-board .signal-route button small{font-size:10px}
+ .scope-board .ripple-meter{font-size:12px}
+ .scope-board .meter-tip svg{width:46px}
+ body:has([data-chapter=chain]:not([hidden])) .course-head{margin-block:13px 11px}
+ body:has([data-chapter=chain]:not([hidden])) .course-head h1{font-size:clamp(22px,5.9vw,29px);margin-bottom:5px}
+ body:has([data-chapter=chain]:not([hidden])) .course-head p{font-size:14px;line-height:1.58}
+}
+@media(max-width:620px){
+ .scope-board{padding-block:6px 8px}
+ .scope-board .signal-route{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 0}
+ .scope-board .signal-route [data-stage]{padding:4px 0}
+ .scope-board .node-diagram{height:29px}
+ .scope-board .node-diagram svg{width:31px;height:25px}
+ .scope-board .meter-tip svg{width:42px}
+ .scope-board .signal-route [data-stage="3"] .node-diagram::before{left:8px;width:calc(50% - 23px)}
+ .scope-board .signal-route [data-stage="2"] .node-diagram::after{right:8px;width:calc(50% - 23px)}
+ .scope-board .flow-guide{margin:0 0 9px}
+ .chain-figure figcaption{margin-bottom:5px}
+ .chain-figure .probe-readings{margin-top:7px;padding-top:6px}
+ .chain-figure .chain-axis{margin-top:2px}
+ .chain-figure .chain-wave{height:clamp(150px,40vw,193px)}
+}
+@media(max-width:360px){
+ .scope-board .signal-route [data-stage]{font-size:12px}
+ .scope-board .signal-route button small{display:none}
+ .scope-board .ripple-meter{font-size:11px}
+ .scope-board .node-diagram svg{width:26px}
+ .scope-board .node-diagram::before,.scope-board .node-diagram::after{width:calc(50% - 11px)}
+ .scope-board .flow-guide{font-size:11px}
+ .chain-controls{padding-inline:11px}
+ .chain-controls .mix-row{font-size:12px}
+}
+/* 已经有按方向展开的纸面转场。手里操作的仪器与页面分层，
+   屏幕跟到下一章的实际位置，轨迹随新量程刷新，目录、页眉和翻页按钮保持稳定。
+   从页底或返回滚动过的位置时不拉动整台仪器。 */
+@media(prefers-reduced-motion:no-preference){
+ html[data-turn]:not([data-turn=deep]) :is(.chain-figure,.cb-scope,.rc-scope,.fp-scope,#labs .plots){view-transition-name:bench-screen}
+ html[data-turn]::view-transition-group(bench-screen){animation-duration:465ms;animation-timing-function:cubic-bezier(.22,.69,.2,1);z-index:1}
+ html[data-turn]::view-transition-image-pair(bench-screen){overflow:hidden;border-radius:9px;background:#13242b}
+ html[data-turn]::view-transition-old(bench-screen),html[data-turn]::view-transition-new(bench-screen){
+   width:100%;height:100%;object-fit:cover;mix-blend-mode:normal;animation:scope-exit .24s ease-out both
+ }
+ html[data-turn]::view-transition-new(bench-screen){animation:scope-entry .42s cubic-bezier(.27,.72,.29,1) both}
+ @keyframes scope-entry{0%,14%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0)}}
+ @keyframes scope-exit{from{opacity:1}to{opacity:.45}}
+}
+@media(max-width:740px){
+ [data-chapter=chain] .quick-labs{margin-top:8px}
+ [data-chapter=chain] #resumeChapter:not([hidden]){display:flex;margin:10px 0 4px}
+ .course-rail{margin-bottom:6px}
+ .chain-controls .noise-track input[type=range]{height:34px}
+ .chain-desk .chain-controls #bypass{min-height:55px}
+}
+@media(max-width:740px) and (max-height:810px){
+ .scope-board .flow-guide{min-height:42px}
+ .scope-board #bypass{display:flex;gap:6px;align-items:center;padding:0;font-size:13px;font-weight:650;color:#1a433c;background:transparent;border:0}
+ .scope-board .chain-status{display:none}
+ .chain-controls #play-chain{grid-column:2;grid-row:1/3;align-self:center;min-height:42px}
+}
+@media(max-width:620px) and (max-height:755px){
+ .mast-in{height:52px}
+ .course-rail{padding-block:3px}
+ body:has([data-chapter=chain]:not([hidden])) .course-head{margin-block:8px}
+ .chain-figure .chain-wave{height:134px}
+ .chain-figure .chain-axis{margin-top:0}
+ .scope-board .signal-route [data-stage]{padding-block:2px}
+ .scope-board .node-diagram{height:27px}
+ .scope-board .flow-guide{margin-bottom:7px}
+}
+@media(prefers-reduced-motion:reduce){
+ .scope-board .signal-route [data-stage]{transition:none}
+}

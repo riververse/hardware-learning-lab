@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const chapters = [
-    ['chain','从传感器到单片机','干扰是在哪一级被滤掉的？','先断开再接入 RC 低通，看细小的波纹怎么变。点选任一测点，沿着信号一路追到单片机。'],
+    ['chain','从传感器到单片机','干扰是在哪一级被滤掉的？','切换 RC 低通，看绿色曲线上的波纹怎么变。'],
     ['components','认识 10 种元器件','每个元件对信号做了什么？','先从电阻、电容、电感和运放开始。读懂它们，再用相同的方法分析开关、限幅、比较和采样。'],
     ['basics','电阻、电容与电感','电阻看大小，电容和电感看变化','先把导数理解成变化的速度。试着把变化方向反过来，再看电流或电压的符号。'],
     ['rc','RC 充放电与滤波','同一组 RC，低通还是高通？','低通保留较慢的变化，高通保留较快的变化。先拖动游标，比较同一时刻电容和电阻两端的电压，再换成正弦波扫频。'],
@@ -54,11 +54,11 @@
     ['设计者为什么把它放在这里？','试着旁路电容滤波再观察运放输出。模拟滤波能在采样前压低带外干扰，减少它占用的幅度空间。采样后，已经折叠进信号频带的干扰很难再分离。']
   ];
   function signalChain(root){
-    root.innerHTML='<div class="flow-guide"><span>各级输出的 2 kHz 干扰峰值</span><button id="play-chain" aria-pressed="false">逐级演示</button></div>'+
-    '<div class="signal-route" aria-label="选择一级电路">'+links.map(([name,,shape],i)=>
-      '<button data-stage="'+i+'"><small aria-hidden="true">0'+(i+1)+'</small><svg viewBox="0 0 40 32" aria-hidden="true"><path opacity=".28" d="'+shape+'"/><path pathLength="1" d="'+shape+'"/></svg><span>'+name+'</span>'+
+    root.innerHTML='<div class="scope-board"><div class="flow-guide"><span><b>拖动探头</b>　2 kHz 干扰峰值</span><button id="play-chain" aria-pressed="false">逐级演示</button></div>'+
+    '<div class="signal-route" role="group" aria-label="点选或拖动探头，比较各级输出的 2 kHz 干扰峰值">'+links.map(([name,,shape],i)=>
+      '<button data-stage="'+i+'"><span class="node-diagram"><svg viewBox="0 0 40 32" aria-hidden="true"><path opacity=".28" d="'+shape+'"/><path pathLength="1" d="'+shape+'"/></svg><i class="test-pad"></i></span><span class="node-label"><small aria-hidden="true">0'+(i+1)+'</small>'+name+'</span>'+
       '<span class="ripple-meter"><b></b><span></span></span></button>'
-    ).join('')+'</div>'+
+    ).join('')+'<svg class="board-rail" aria-hidden="true"><path class="loopback"/><path class="board-current" pathLength="100"/></svg></div></div>'+
     '<div class="chain-desk"><figure class="chain-figure"><figcaption><div class="chain-tabs" role="group" aria-label="观察方式"><button data-domain="time">时域波形</button><button data-domain="spectrum">频谱</button></div><div class="legend"><span><b class="key in"></b><span id="beforeName"></span></span><span><b class="key out"></b><span id="afterName"></span></span></div></figcaption>'+
     '<svg class="chain-wave"></svg><div class="chain-axis"></div>'+
     '<div class="probe-readings"><span id="probeMode"></span><span id="probeBefore"></span><span id="probeAfter"></span></div></figure>'+
@@ -66,52 +66,125 @@
     '<div class="mix-row"><label for="noiseLevel">干扰峰值</label><output for="noiseLevel" id="noiseVal"></output></div>'+
     '<div class="noise-track"><input type="range" id="noiseLevel" min="0" max="70" step="5" value="40"><i aria-hidden="true"></i></div>'+
     '<button id="bypass" role="switch" aria-label="接入 RC 低通"><span>RC 低通</span><span class="chain-status"></span><i></i></button>'+
+    '<div id="cap-bank" role="group" aria-label="更换滤波电容"><div>更换电容 <span id="cutoff"></span></div><div class="cap-options">'+
+    [10,33,100].map(c=>'<button data-cap="'+c+'" aria-pressed="'+(c===33)+'">'+c+' nF</button>').join('')+'</div></div>'+
     '<a id="explore"></a></div></div>'+
     '<div class="chain-read"><strong>跟着信号读图</strong><p id="chainData" aria-live="polite"></p></div>'+
     '<section class="think"><div><h2>看原理图，先问五个问题</h2><p>先选一个测点，预测它应该出现的波形。再点开问题，对照上面的电路检查。</p></div><div>'+
     questions.map(([q,a],i)=>'<details><summary><span>0'+(i+1)+'</span>'+q+'</summary><p>'+a+'</p></details>').join('')+'</div></section>'+
-    '<details class="chain-model"><summary>信号链的计算条件</summary><p>教学模型只画相对 1.65 V 的变化。100 Hz 有用信号峰值为 100 mV，2 kHz 正弦波用来模拟单一干扰。两只等值电阻相对偏置分压，级间假定有理想缓冲。RC 低通取 15.8 kΩ 和 33 nF，截止频率约 305 Hz，放大器交流增益为 8。12 位 ADC 满量程 3.3 V，采样率 8 kS/s。用 4095 等间隔映射两端点。滑动平均包含当前点和前三个点，图从稳态开始。</p></details>';
+    '<details class="chain-model"><summary>信号链的计算条件</summary><p>教学模型只画相对 1.65 V 的变化。100 Hz 有用信号峰值为 100 mV，2 kHz 正弦波用来模拟单一干扰。两只等值电阻相对偏置分压，级间假定有理想缓冲。RC 低通取 15.8 kΩ，默认电容为 33 nF。截止频率为 1 / (2πRC)。放大器交流增益为 8。12 位 ADC 满量程 3.3 V，采样率 8 kS/s。用 4095 等间隔映射两端点。滑动平均包含当前点和前三个点，图从稳态开始。线路亮点只提示信号方向，不表示实际传播时间。</p></details>';
     const get=id=>root.querySelector('#'+id);
     const svg=root.querySelector('.chain-wave');
+    // 手机上优先把波形与控制区放进同一屏。保留快捷导航和接续阅读链接，
+    // 在台面下方接着选择，避免有学习记录的人额外损失一行可用高度。
+    const narrow=matchMedia('(max-width:740px)');
+    const short=matchMedia('(max-width:740px) and (max-height:810px)');
+    const shortcuts=document.querySelector('.quick-labs'),resume=document.getElementById('resumeChapter');
+    function arrange(){
+      if(narrow.matches)root.querySelector('.chain-desk').after(resume,shortcuts);
+      else document.getElementById('book').before(shortcuts,resume);
+      // 矮屏的首要操作是切换滤波。调换两个真实按钮，保留按下状态和事件监听，
+      // 同时让键盘焦点顺序与当前布局一致。
+      root.querySelector('.flow-guide').append(get(short.matches?'bypass':'play-chain'));
+      root.querySelector('.noise-track').after(get(short.matches?'play-chain':'bypass'));
+    }
+    arrange();narrow.addEventListener('change',arrange);
+    short.addEventListener('change',arrange);
     const buttons=Array.from(root.querySelectorAll('[data-stage]'));
-    // 高亮框独立于六个原生按钮。跨行时保持轮廓，不把框压扁再弹开，
-    // 读数、命中范围和读屏选中状态从用户点按的那一刻就使用新测点。
+    // 探头和电缆绘制在真实焊盘上。位置由每个按钮的几何中心求得，
+    // 不用百分比猜测列距，因此手机改成两排、浏览器缩放后依然可以对准。
     const route=root.querySelector('.signal-route');
     const frameBox=document.createElement('span');
-    frameBox.className='station-frame';
+    frameBox.className='meter-tip';
     frameBox.setAttribute('aria-hidden','true');
+    frameBox.innerHTML='<svg viewBox="0 0 66 52" aria-hidden="true"><defs><linearGradient id="barrel" x2="0" y2="1"><stop stop-color="#922d13"/><stop offset=".25" stop-color="#ff9a5e"/><stop offset=".6" stop-color="#e55223"/><stop offset="1" stop-color="#9b311a"/></linearGradient></defs>'+
+      '<path d="M66 52L14 14 Q6 8 1 14" fill="none" stroke="#384849" stroke-width="3"/>'+
+      '<g transform="translate(66 52) rotate(216)"><path d="M0 0L12-2V2Z" fill="#333f40"/><path d="M10-2L27-4V4L10 2Z" fill="#314042"/>'+
+      '<rect x="25" y="-6" width="34" height="12" rx="3" fill="url(#barrel)"/><rect x="23" y="-9" width="4" height="18" rx="1" fill="#a93f21"/>'+
+      '<path stroke="#822914" d="M32-5V5M35-5V5M38-5V5M41-5V5"/></g></svg>';
     route.append(frameBox);
-    let stage=2,enabled=true,spectrum=false;
+    let stage=2,enabled=true,spectrum=false,cap=33;
     let position=.1,inspect;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)');
     const play=get('play-chain'), duration=1900;
     let timer=0,frame=0,scanStarted=null;
     let measuredStage=-1;
+    let drag=null, firstSweep=true, scanDuration=1050;
+    const rail=route.querySelector('.board-rail'),wire=rail.querySelector('.board-current');
+    const pads=buttons.map(button=>button.querySelector('.test-pad'));
+    function pad(i){
+      const p=pads[i].getBoundingClientRect(), r=route.getBoundingClientRect();
+      return {x:p.left+p.width/2-r.left, y:p.top+p.height/2-r.top};
+    }
+    // 连续转动时，从探头还在运动中的实际位置出发，不重播旧的起始帧。
     function alignStation(animate){
-      const next=buttons[stage],width=next.offsetWidth,height=next.offsetHeight;
-      if(!width||!height)return;
-      const x=next.offsetLeft,y=next.offsetTop;
       const old=frameBox.getBoundingClientRect(),base=route.getBoundingClientRect();
-      const dx=old.left-base.left-x,dy=old.top-base.top-y;
+      const {x,y}=pad(stage),dx=old.left-base.left-x,dy=old.top-base.top-y;
       const moving=measuredStage!==stage;
       measuredStage=stage;
-      if(moving||reduced.matches)frameBox.getAnimations().forEach(anim=>anim.cancel());
-      Object.assign(frameBox.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px'});
-      if(!moving||!animate||!old.width||reduced.matches||!frameBox.animate)return;
-      // 快速反选时旧框可能仍在两级之间。以上一帧的实际矩形为起点，
-      // 用单段缓动保留两端速度连续，跨排时先淡出一部分，避免误指中间级。
-      const across=Math.abs(dy)>height*.45;
+      if(!moving&&!animate&&Math.abs(dx)+Math.abs(dy)<.1)return;
+      frameBox.getAnimations().forEach(anim=>anim.cancel());
+      frameBox.style.transform='translate('+x+'px,'+y+'px)';
+      if(!moving||!animate||reduced.matches||!frameBox.animate||drag)return;
+      const first=Math.abs(old.left-base.left)<1;
+      const start=first?0:dx;
       frameBox.animate([
-        {transform:'translate('+dx+'px,'+dy+'px)'},
-        {transform:'translate(0,0)'}
-      ],{duration:across?340:290,easing:'cubic-bezier(.25,.55,.28,1)'});
-      if(across)frameBox.animate([{opacity:1},{opacity:.04,offset:.15},{opacity:.04,offset:.5},{opacity:1}],{duration:340});
+        {transform:'translate('+(x+start)+'px,'+(first?y-14:y+dy)+'px)'},
+        {transform:'translate('+(x+start*.46)+'px,'+(first?y-9:y+dy*.43-13)+'px)',offset:.49},
+        {transform:'translate('+x+'px,'+y+'px)'}
+      ],{duration:Math.abs(dy)>45?460:360,easing:'cubic-bezier(.35,.12,.19,1)'});
       const caption=root.querySelector('.chain-controls header');
       caption.getAnimations().forEach(anim=>anim.cancel());
-      caption.animate([{opacity:.62,transform:'translateX('+(-Math.sign(dx||dy)*7)+'px)'},{opacity:1,transform:'none'}],
-        {duration:260,easing:'cubic-bezier(.22,.75,.27,1)'});
+      caption.animate([{opacity:.62,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:260,easing:'ease-out'});
     }
-    new ResizeObserver(()=>alignStation(false)).observe(route);
+    // 线路走向按实际行数绘制。手机在两行之间预留回线，保证从 03 连至 04。
+    function wiring(){
+      const w=route.clientWidth;
+      if(!w)return;
+      const a=pad(0).y,b=pad(5).y;
+      const mid=buttons[2].offsetTop+buttons[2].offsetHeight+7;
+      const loop=b-a>20?'M'+(w-8)+' '+a+'q7 0 7 7V'+(mid-6)+'q0 6-6 6H7q-6 0-6 6V'+(b-7)+'q0 7 7 7':'';
+      rail.querySelector('.loopback').setAttribute('d',loop);
+      wire.setAttribute('d','M8 '+a+'H'+(w-8)+(loop?loop.slice(loop.indexOf('q'))+' H'+(w-8):''));
+    }
+    // 按钮仍然提供点击、键盘和读屏操作。手指从焊盘附近横向划动才接管，
+    // 直接按住探头可跨行移动。移动时只在最近测点改变后重算全部波形。
+    route.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      stop();
+      drag={id:e.pointerId,x:e.clientX,y:e.clientY,claimed:false,tip:frameBox.contains(e.target)};
+    });
+    route.addEventListener('pointermove',e=>{
+      if(e.pointerId!==drag?.id)return;
+      const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(!drag.claimed){
+        if(Math.abs(dx)+Math.abs(dy)<6)return;
+        if(!drag.tip&&Math.abs(dy)>Math.abs(dx)){drag=null;return}
+        drag.claimed=true;route.setPointerCapture(e.pointerId);
+        route.classList.add('moving-tip');
+      }
+      const r=route.getBoundingClientRect();
+      let best=Infinity,next=stage;
+      buttons.forEach((b,i)=>{
+        const center=pad(i);
+        const d=Math.hypot(center.x-e.clientX+r.left,center.y-e.clientY+r.top);
+        if(d<best){best=d;next=i}
+      });
+      if(next!==stage){stage=next;draw(true);}
+    });
+    function release(e){
+      if(e.pointerId!==drag?.id)return;
+      // 触屏默认由探头图形捕获指针。交给整张电路图时，图形先冒泡一次
+      // lostpointercapture，手指仍在移动。只让电路图本身的失捕结束拖动。
+      if(e.type==='lostpointercapture'&&e.target!==route)return;
+      if(!drag.claimed&&drag.tip)buttons[stage].focus({preventScroll:true});
+      drag=null;route.classList.remove('moving-tip');
+    }
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])route.addEventListener(type,release);
+    window.addEventListener('pointerup',release);
+    window.addEventListener('pointercancel',release);
+    new ResizeObserver(wiring).observe(route);
+    wiring();
     // 手动测量优先。停止动画只移去扫描层，保留所选级、开关和测量游标。
     function stop(){
       clearTimeout(timer);timer=0;
@@ -145,7 +218,6 @@
       e.preventDefault();stop();inspect();
     };
     const pi=Math.PI, omega=2*pi, fs=8000;
-    const fc=1/(omega*15800*33e-9);
     function draw(animate=false){
       const w=svg.clientWidth,h=svg.clientHeight;
       if(!w||!h){stop();return;}
@@ -154,8 +226,12 @@
       // 扫描光标留给逐级演示，避免刚点一次就与测量游标抢位置。
       const handoff=animate&&measuredStage>=0&&Math.abs(measuredStage-stage)===1;
       const forward=measuredStage<stage;
-      if(animate&&!reduced.matches&&(timer||play.getAttribute('aria-pressed')==='true'||spectrum))
+      if(animate&&!reduced.matches&&!drag&&(firstSweep||timer||play.getAttribute('aria-pressed')==='true'||spectrum)){
+        scanDuration=firstSweep?2050:1050;
         scanStarted=performance.now();
+      }
+      firstSweep=false;
+      const fc=1/(omega*15800*cap*1e-9);
       const noise=Number(get('noiseLevel').value);
       const sine=(f,t,filtered=false)=>{
         const x=filtered&&enabled?f/fc:0;
@@ -247,7 +323,7 @@
         }
         // 扫描点沿实际输出走一遍。量化和平均两级只踏过真实采样点。
         // 叠加层不改变下方波形和读数，尺寸变化重绘时沿用同一时间起点。
-        if(scanStarted!==null&&performance.now()-scanStarted<1050){
+        if(scanStarted!==null&&performance.now()-scanStarted<scanDuration){
           const tail=Math.min(130,w*.24);
           svg.querySelector('.probe').insertAdjacentHTML('beforebegin',
             '<g class="scope-scan" aria-hidden="true" pointer-events="none">'+
@@ -261,7 +337,7 @@
           const muted=svg.querySelector('.scope-muted');
           const steps=stage>=4?160:1200;
           function sweep(now){
-            const progress=Math.max(0,(now-scanStarted)/1050);
+            const progress=Math.max(0,(now-scanStarted)/scanDuration);
             if(progress>=1){head.remove();muted.remove();scanStarted=null;return;}
             const u=Math.round(progress*steps)/steps, width=Math.min(tail,x(u)-x0);
             muted.setAttribute('x',x(u));muted.setAttribute('width',x(1)-x(u));
@@ -308,20 +384,32 @@
         meter.firstElementChild.style.transform='scaleX('+(noises[i+1]/280)+')';
         meter.lastElementChild.textContent=Number(noises[i+1].toFixed(1))+' mV';
       });
-      if(animate&&!reduced.matches){
+      if(animate&&!reduced.matches&&!drag){
         const path=buttons[stage].querySelector('path:last-child');
         path.getAnimations().forEach(motion=>motion.cancel());
         path.animate([{strokeDashoffset:1,opacity:.35},{strokeDashoffset:0,opacity:1}],{duration:540,easing:'ease-out'});
       }
       alignStation(animate);
+      root.dataset.tap=stage;
+      root.dataset.filter=enabled?'on':'off';
+      // 旁路时保留上方的直通导线，让接地分支与信号线显式分离。
+      const capacitor=buttons[2].querySelector('svg');
+      const glyph=enabled?links[2][2]:'M1 10H39M20 14V17M10 17H30M10 22H30M20 22V28';
+      capacitor.querySelectorAll('path').forEach(p=>p.setAttribute('d',glyph));
+      buttons[2].querySelector('.node-label').lastChild.nodeValue=enabled?links[2][0]:'已旁路';
       get('station').textContent='测点 0'+(stage+1)+' / 06　'+names[stage];
       get('stationTitle').textContent=bypass?'滤波器已旁路':link[1];
       get('description').textContent=bypass?'现在两条曲线重叠，分压后的信号直接送往运放。重新接入 RC 低通，比较细小的高频起伏。':
-        stage===2&&noise===0?'已去掉干扰，只剩 100 Hz。比较两条曲线的峰顶和过零点，观察低通带来的幅度衰减和相位滞后。':link[3];
+        stage===2&&noise===0?'已去掉干扰，只剩 100 Hz。比较两条曲线的峰顶和过零点，观察低通带来的幅度衰减和相位滞后。':
+        stage===2?'2 kHz 干扰从 '+Number((noise/2).toFixed(1))+' 降到 '+Number(noises[3].toFixed(1))+' mV。'+
+        (cap===100?'电容较大，100 Hz 信号也只保留约 '+Math.round(mains)+'%。':'100 Hz 信号保留约 '+Math.round(mains)+'%。试试换一只电容。'):link[3];
       get('noiseVal').textContent=noise+' mV';
       get('noiseLevel').style.setProperty('--pct',100*noise/70+'%');
       get('bypass').setAttribute('aria-checked',String(enabled));
       get('bypass').hidden=stage<2;
+      get('cap-bank').hidden=stage!==2;
+      get('cutoff').textContent=enabled?'截止 '+Math.round(fc)+' Hz':'选值后接入';
+      for(const b of get('cap-bank').querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.dataset.cap===cap));
       root.querySelector('.chain-status').textContent=enabled?'已接入':'已旁路';
       get('beforeName').textContent=stage===0?'理想信号':stage===5?'采样点':'本级输入';
       get('afterName').textContent=stage===0?'传感器输出':stage===4?'量化点':stage===5?'平均值':'本级输出';
@@ -331,8 +419,9 @@
         inspect();
       }
       get('explore').href='#'+link[5];get('explore').textContent=link[4]+'　↗';
+      if(stage===2)get('explore').textContent='用 '+cap+' nF 做 RC 实验　↗';
       get('chainData').textContent='在'+link[0]+'这一级，输出的 100 Hz 峰值约 '+Number(values[stage+1].toFixed(1))+' mV，2 kHz 干扰峰值约 '+Number(noises[stage+1].toFixed(1))+' mV。'+
-        (stage>=4?'幅值估算忽略量化误差。':stage===2&&enabled?'截止频率约 305 Hz。':'');
+        (stage>=4?'幅值估算忽略量化误差。':stage===2&&enabled?'15.8 kΩ 与 '+cap+' nF 组成低通，截止频率约 '+Math.round(fc)+' Hz。':'');
     }
     // 只在主动点击后播放一轮，任何手动干预都取消下一个计时器。
     function tour(i){
@@ -388,10 +477,10 @@
     });
     // 接入和旁路共用相同的量程。保留一次有明确标注的上次输出作为比较，
     // 当前曲线和游标立即就位。切换测点或调参重绘后，旧图层随原 SVG 内容移除。
-    get('bypass').onclick=()=>{
+    function compare(nextEnabled,nextCap){
       stop();
       const old=!spectrum&&!reduced.matches&&svg.animate&&svg.querySelector('.outgoing')?.cloneNode(true);
-      enabled=!enabled;draw(true);
+      enabled=nextEnabled;cap=nextCap;draw(true);
       if(!old)return;
       old.querySelector('.under')?.remove();
       old.setAttribute('class','last-output');old.setAttribute('aria-hidden','true');
@@ -399,7 +488,11 @@
       svg.insertBefore(old,svg.querySelector('.incoming'));
       const fade=old.animate([{opacity:.85},{opacity:.78,offset:.52},{opacity:0}],{duration:1700,fill:'forwards'});
       fade.onfinish=fade.oncancel=()=>old.remove();
-    };
+    }
+    get('bypass').onclick=()=>compare(!enabled,cap);
+    get('cap-bank').querySelectorAll('button').forEach(b=>{
+      b.onclick=()=>{if(!enabled||+b.dataset.cap!==cap)compare(true,+b.dataset.cap)};
+    });
     buttons.forEach((button,i)=>{
       button.onclick=()=>{stop();stage=i;draw(true);};
       button.onkeydown=e=>{
