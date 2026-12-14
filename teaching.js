@@ -73,7 +73,71 @@
   /** 通过章节标题栏识别实际显示页。翻页有交接动画，hashchange 时旧页可能仍在。 */
   const tag=document.getElementById('chapterTag');
   if(!tag)return;
+  // 暂存台架的一次实际输出。仅保存在内存中，离开测点后量程改变，不跨级套用。
+  // 使用主图原有的路径和采样点，避免复制采样、滤波或量化逻辑带来两套结果。
+  function wireReference(){
+    const label=document.getElementById('chainData');
+    const panel=label?.closest('[data-chapter="chain"]');
+    const plot=panel?.querySelector('.chain-wave');
+    if(!plot||panel.querySelector('.trace-compare'))return;
+    const header=document.createElement('div');
+    header.className='trace-compare';
+    header.innerHTML='<span>当前测点输出</span><button type="button" aria-pressed="false">固定绿线对照</button>';
+    const prompt=header.firstElementChild;
+    const button=header.lastElementChild;
+    button.title='记录当前输出作对照。换测点或切到频谱会清空。';
+    panel.querySelector('.probe-readings').after(header);
+    const bars=document.createElement('div');
+    bars.className='gain-pair';
+    bars.innerHTML='<div>滤波后保留的幅度</div>'+['100 Hz','2 kHz'].map(f=>'<div><span>'+f+'</span><i><b></b></i><strong></strong></div>').join('');
+    panel.querySelector('#description').after(bars);
+    let saved=null;
+    const capacitor=()=>panel.querySelector('[data-cap][aria-pressed=true]').dataset.cap;
+    const enabled=()=>panel.dataset.filter==='on';
+    function update(){
+      const tap=Number(panel.dataset.tap);
+      // 幅度比例由与台架相同的 RC 传递函数计算，与当前输入幅度无关。
+      bars.hidden=tap!==2;
+      if(tap===2)bars.querySelectorAll('b').forEach((el,i)=>{
+        const f=i?2000:100;
+        const gain=enabled()?1/Math.hypot(1,2*Math.PI*f*15800*Number(capacitor())*1e-9):1;
+        el.style.transform='scaleX('+gain+')';
+        el.parentElement.nextElementSibling.textContent=(gain*100).toFixed(1)+'%';
+      });
+      header.hidden=plot.getAttribute('role')!=='slider';
+      if(saved&&(saved.tap!==tap||header.hidden))saved=null;
+      button.setAttribute('aria-pressed',String(!!saved));
+      button.textContent=saved?'移除对照':'固定绿线对照';
+      prompt.textContent=saved?saved.name:'改参数前，保留当前输出';
+      plot.querySelector('.reference-trace')?.remove();
+      if(!saved)return;
+      // 固定对照期间只显示用户指定的那一次输出，避免和自动渐隐的上一帧混淆。
+      plot.querySelector('.last-output')?.remove();
+      // 缩放时只映射绘图区。左右和上下刻度留白不参与变形，原采样时刻不变。
+      const {width,height}=plot.viewBox.baseVal;
+      const sx=(width-(width<400?39:47)-10)/(saved.width-(saved.width<400?39:47)-10);
+      const sy=(height-40)/(saved.height-40);
+      saved.shape.setAttribute('transform','translate('+(width<400?39:47)+' 12) scale('+sx+' '+sy+') translate(-'+(saved.width<400?39:47)+' -12)');
+      plot.querySelector('.outgoing')?.after(saved.shape);
+    }
+    button.onclick=()=>{
+      if(saved){saved=null;update();return}
+      const output=plot.querySelector('.outgoing');
+      if(!output)return;
+      const shape=output.cloneNode(true);
+      shape.querySelector('.under')?.remove();
+      shape.setAttribute('class','reference-trace');
+      shape.setAttribute('aria-hidden','true');
+      const tap=Number(panel.dataset.tap);
+      const {width,height}=plot.viewBox.baseVal;
+      const name='对照 · '+panel.querySelector('#noiseVal').textContent+(tap>=2?(enabled()?' / '+capacitor()+' nF':' / 旁路'):'');
+      saved={tap,width,height,shape,name};update();
+    };
+    new MutationObserver(update).observe(label,{childList:true});
+    update();
+  }
   function attach(){
+    wireReference();
     const id=location.hash.slice(1).split('/')[0]||'chain';
     if(!Object.hasOwn(steps,id))return;
     const lab=!document.getElementById('labs').hidden;
