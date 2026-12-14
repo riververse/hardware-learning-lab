@@ -1,0 +1,23 @@
+/* 与主实验分开排版，保证缩放后数值和单位仍能读。 */
+#lesson .calc-pair{
+  display:grid;grid-template-columns:1fr 1.18fr;gap:22px 36px;align-items:start;
+  margin:32px 0;padding:clamp(16px,3vw,30px);border:1px solid #d8dfe7;border-radius:10px;
+  background:linear-gradient(116deg,#faf9f5 12%,#f1f5fa 100%);
+  font-size:16px;line-height:1.8;color:#34465a;overflow-wrap:anywhere
+}
+#lesson .calc-pair>*{min-width:0}
+#lesson .calc-pair small{font-size:13px;color:#445b87;font-weight:650}
+#lesson .calc-pair h2{font-size:clamp(19px,1.7vw,24px);line-height:1.45;color:#1d3148;letter-spacing:0;margin:6px 0 13px}
+#lesson .calc-choices{display:flex;flex-wrap:wrap;gap:6px}
+#lesson .calc-choices button{
+  flex:1 1 118px;min-height:44px;height:auto;line-height:1.5;white-space:normal;
+  font-size:15px;font-weight:600;border-radius:6px;border:1px solid #c1cbd9;cursor:pointer;
+  background:white;color:#304e70;padding:8px 12px;transition:background .16s,color .16s
+}
+#lesson .calc-choices button[aria-pressed=true]{background:#24446e;color:white;border-color:#24446e}
+#lesson .calc-choices button:focus-visible{outline:3px solid #a14b1b;outline-offset:3px}
+#lesson .calc-answer strong{display:block;margin:12px 0 4px;line-height:1.45;font-size:22px;color:#25446c;font-variant-numeric:tabular-nums}
+#lesson .calc-math{font-size:15px;color:#69482e;margin-bottom:6px}
+#lesson .calc-tip{grid-column:1/-1;padding-top:14px;border-top:1px solid #d6dde3;font-size:15px}
+@media(max-width:1020px){#lesson .calc-pair{grid-template-columns:1fr;gap:15px}}
+@media(prefers-reduced-motion:reduce){#lesson .calc-choices button{transition:none}}
