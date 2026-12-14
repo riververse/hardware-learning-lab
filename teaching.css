@@ -49,3 +49,18 @@
   #lesson .calc-answer strong{animation:meter-settle .28s ease-out}
   @keyframes meter-settle{from{opacity:.45;transform:translateY(5px)}}
 }
+
+.gain-pair{grid-template-columns:minmax(0,1fr) clamp(53px,6vw,80px);column-gap:10px}
+.gain-pair .rc-response{width:100%;grid-area:1/2/4/3;align-self:center}
+.gain-pair>div:nth-child(3) b{background:#bc6030}
+.gain-pair i{background:repeating-linear-gradient(90deg,#d0e0e0 0 1px,#e3ebed 1px 10%)}
+.chain-figure .chain-wave{background:radial-gradient(ellipse at 57% 48%,#0f817c27,transparent 74%),radial-gradient(#9be8e91c .8px,transparent 1px) center/12px 12px}
+.chain-figure .chain-wave .probe circle{filter:drop-shadow(0 0 4px currentColor)}
+.chain-figure .chain-wave rect.dot-after{filter:drop-shadow(0 0 7px #58ecce47)}
+.chain-figure .chain-wave rect.dot-before{filter:drop-shadow(0 0 7px #fab26a38)}
+@media(prefers-reduced-motion:no-preference){
+ .cap-options button,.chain-tabs button,.trace-compare button,.calc-choices button{transition:scale .38s cubic-bezier(.25,1.8,.3,1),background-color .25s,color .25s}
+ :is(.cap-options,.chain-tabs,.trace-compare,.calc-choices) button:active{scale:.92}
+ .chain-figure .reference-trace{animation:lock-scope .35s ease-out}
+ @keyframes lock-scope{from{opacity:.25;stroke-dashoffset:12}}
+}

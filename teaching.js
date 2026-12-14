@@ -91,6 +91,35 @@
     bars.className='gain-pair';
     bars.innerHTML='<div>滤波后保留的幅度</div>'+['100 Hz','2 kHz'].map(f=>'<div><span>'+f+'</span><i><b></b></i><strong></strong></div>').join('');
     panel.querySelector('#description').after(bars);
+    // 在两组读数右侧画出 100 Hz 至 2 kHz 的理想幅频曲线。横轴为对数，
+    // 两端与读数共用增益函数，旁路时自然回到一条水平线。
+    bars.insertAdjacentHTML('beforeend','<svg class="rc-response" aria-hidden="true" viewBox="0 0 80 60"><path d="M6 6H74V54H6ZM6 30H74M40 6V54" stroke="#adc3c9" fill="none" stroke-dasharray="2 2"/><path fill="none" stroke="#155066" stroke-width="2"/><circle cx="6" r="4" fill="#078174"/><circle cx="74" r="4" fill="#bc6030"/></svg>');
+    const graph=bars.lastElementChild;
+    let lastRC;
+    // 示波器重绘后只读取原图的实际坐标。沿同一时间刻度标出两路读数的间距，
+    // 频域切换为刻度纹理，柱顶位置保持不变。忽略注入层以免干扰固定对照。
+    function probeAccent(){
+      plot.querySelector('.scope-accent')?.remove();
+      const probe=plot.querySelector('.probe');
+      if(probe){
+        const [first,second]=probe.querySelectorAll('circle');
+        if(!second)return;
+        const x=first.cx.baseVal.value,y=first.cy.baseVal.value,z=second.cy.baseVal.value;
+        const dx=x>plot.viewBox.baseVal.width-36?-11:11;
+        if(Math.abs(z-y)>10)probe.insertAdjacentHTML('afterbegin',
+          '<path class="scope-accent" aria-hidden="true" pointer-events="none" fill="none" stroke="#d7fff9" opacity=".7" d="M'+x+' '+y+'h'+dx+'V'+z+'H'+x+'"/>');
+      }else{
+        const bars=plot.querySelectorAll('rect.dot-before,rect.dot-after');
+        let marks='';
+        for(const rect of bars){
+          const [x,y,width,height]=['x','y','width','height'].map(key=>rect[key].baseVal.value);
+          for(let h=height-6;h>0;h-=6)marks+='M'+x+' '+(y+h)+'h'+width;
+        }
+        if(marks)plot.insertAdjacentHTML('beforeend','<path class="scope-accent" aria-hidden="true" pointer-events="none" stroke="#071e2e" opacity=".19" d="'+marks+'"/>');
+      }
+    }
+    new MutationObserver(probeAccent).observe(plot,{attributes:true,attributeFilter:['role','aria-valuenow']});
+    probeAccent();
     let saved=null;
     const capacitor=()=>panel.querySelector('[data-cap][aria-pressed=true]').dataset.cap;
     const enabled=()=>panel.dataset.filter==='on';
@@ -98,12 +127,23 @@
       const tap=Number(panel.dataset.tap);
       // 幅度比例由与台架相同的 RC 传递函数计算，与当前输入幅度无关。
       bars.hidden=tap!==2;
-      if(tap===2)bars.querySelectorAll('b').forEach((el,i)=>{
-        const f=i?2000:100;
-        const gain=enabled()?1/Math.hypot(1,2*Math.PI*f*15800*Number(capacitor())*1e-9):1;
-        el.style.transform='scaleX('+gain+')';
-        el.parentElement.nextElementSibling.textContent=(gain*100).toFixed(1)+'%';
-      });
+      if(tap===2){
+        const rc=enabled()?15800*Number(capacitor())*1e-9:0;
+        if(lastRC!==rc){
+          lastRC=rc;
+          const response=f=>1/Math.hypot(1,2*Math.PI*f*rc);
+          bars.querySelectorAll('b').forEach((el,i)=>{
+            const gain=response(i?2000:100);
+            el.style.transform='scaleX('+gain+')';
+            el.parentElement.nextElementSibling.textContent=(gain*100).toFixed(1)+'%';
+            graph.querySelectorAll('circle')[i].setAttribute('cy',54-48*gain);
+          });
+          const line=graph.children[1];
+          line.setAttribute('d',Array.from({length:35},(_,i)=>(i?'L':'M')+(6+2*i)+' '+(54-48*response(100*20**(i/34)))).join(''));
+          if(matchMedia('(prefers-reduced-motion:no-preference)').matches)
+            line.animate([{strokeDasharray:'120',strokeDashoffset:120},{strokeDasharray:'120',strokeDashoffset:0}],{duration:430,easing:'ease-out'});
+        }
+      }
       header.hidden=plot.getAttribute('role')!=='slider';
       if(saved&&(saved.tap!==tap||header.hidden))saved=null;
       button.setAttribute('aria-pressed',String(!!saved));
