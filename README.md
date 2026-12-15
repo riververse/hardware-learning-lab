@@ -12,6 +12,16 @@
 3. 进入[分压实验](https://riververse.github.io/hardware-learning-lab/#divider)，断开负载，点“设为对照”。再接入负载，比较节点电压。九项实验都能分别保留一组对照，在本页内切换课程仍然有效。刷新网页会清除临时对照，长期保存请用“记录这次实验”。
 4. 从[学习路线](https://riververse.github.io/hardware-learning-lab/#path)继续最早还没答对的专项自测。左上角 RIVER 和页底的“返回江河奔涌”都会回到[总首页](https://riververse.github.io/signal-learning-lab/start/)。
 
+## 编码器匀速，为什么冒出一条 20 Hz 谱线？
+
+[打开模拟通道排查](https://riververse.github.io/hardware-learning-lab/#chain/ripple)。以 1,200 转/分、每圈五个电周期的通道为例，先分清转频 20 Hz 和信号频率 100 Hz。
+
+1. 保持原始干扰为 2 kHz。把每秒采样点数从 1,980 改到 1,940 再改到 8,000，谱线由 20 Hz 变为 60 Hz，随后回到 2 kHz。转速一直未变。
+2. 让干扰从信号源进入。把 33 nF 换成 100 nF，在同一输入下，采样端干扰峰值由 24.14 mV 降到 8.05 mV，100 Hz 相移从 −18.1° 变成 −44.8°。
+3. 将干扰改为直接耦合到采样端。切换电容，看干扰与主信号怎样变化，再展开页面中的实测核对方法。
+
+本练习只计算电压和理想采样点，图中连线用于读点。实际测速还涉及双通道匹配与角度解算。电容和源端干扰与下方实验台共用，诊断练习的采样率独立设置。可在此目录运行 `node test-ripple-lab.cjs` 回归数值。
+
 ## 八章教程
 
 1. [传感器到单片机](https://riververse.github.io/hardware-learning-lab/#chain)　逐级检查分压、滤波、放大、采样和滑动平均。

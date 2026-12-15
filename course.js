@@ -218,6 +218,9 @@
       e.preventDefault();stop();inspect();
     };
     const pi=Math.PI, omega=2*pi, fs=8000;
+    // 诊断面板只单独改变观察用的采样率。RC 仍由原有的 compare 更新，避免
+    // 切回信号链时，主图、旁路开关或元件交接读到不同的电容。
+    const ripplePanel=HardwareRipple.mount(root,next=>compare(next!==0,next||cap));
     function draw(animate=false){
       const w=svg.clientWidth,h=svg.clientHeight;
       if(!w||!h){stop();return;}
@@ -233,6 +236,7 @@
       firstSweep=false;
       const fc=1/(omega*15800*cap*1e-9);
       const noise=Number(get('noiseLevel').value);
+      ripplePanel.update(enabled?cap:0,noise);
       const sine=(f,t,filtered=false)=>{
         const x=filtered&&enabled?f/fc:0;
         return Math.sin(omega*f*t-Math.atan(x))/Math.hypot(1,x);
@@ -505,6 +509,7 @@
       };
     });
     new ResizeObserver(()=>draw()).observe(svg);draw(true);
+    return ripplePanel;
   }
   // 每个分量的频率、滤波后的峰值与相位直接从同一组实验参数得到。
   // 缩略图是每条正弦波单独归一化的形状，幅度由旁边的数值和上方频谱表示。

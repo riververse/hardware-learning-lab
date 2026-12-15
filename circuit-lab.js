@@ -198,7 +198,7 @@
   const drawer=$('drawer');
   const {chapters,pathTable,signalChain,harmonicPanel}=HardwareCourse;
   const pages=new Map();
-  let currentID,chapterIndex,rcAPI,followComponent,pendingLink,activeLab=false;
+  let currentID,chapterIndex,rcAPI,rippleAPI,followComponent,pendingLink,activeLab=false;
   const harmonicsView=harmonicPanel($('harmonicActions'),$('harmonicStudy'),delta=>{
     Object.assign(state.harmonics,delta);
     refresh();
@@ -218,7 +218,7 @@
       $('pages').append(root);
       pages.set(id,root);
       switch(id){
-        case 'chain':signalChain(root);break;
+        case 'chain':rippleAPI=signalChain(root);break;
         case 'components':followComponent=mountComponents(root);break;
         case 'basics':mountBasics(root);break;
         case 'rc':rcAPI=mountRC(root);break;
@@ -311,6 +311,23 @@
       $('chapterTitle').textContent=chapter[2];
       $('chapterIntro').textContent=chapter[3];
       mountChapter(currentID);
+      // 故障练习是第一章内的分支。仍然挂载原台架，共享电容和信号源设置；
+      // 独立网址让用户返回、分享或记录疑问时能区分诊断练习和原信号链。
+      if(currentID==='chain'){
+        const diagnosing=section==='ripple';
+        rippleAPI.show(diagnosing);
+        if(diagnosing){
+          $('chapterTitle').textContent='编码器匀速，20\u00a0Hz 波动从哪里来？';
+          document.title=$('chapterTitle').textContent+' · 硬件学习实验室';
+          $('chapterIntro').textContent='轴每分钟转 1,200 圈，每秒正好 20 圈。模拟通道每转输出 5 个周期，主信号为 100 Hz。采样里又多出一条 20 Hz 的谱线，能据此判定轴偏心吗？';
+        }else{
+          const link=document.createElement('a');
+          link.href='#chain/ripple';
+          link.className='ripple-entry';
+          link.textContent='排查编码器周期波动 →';
+          $('chapterIntro').append(link);
+        }
+      }
       if(handoff?.to===currentID&&handoff.from===priorID){
         if(currentID==='components'){
           followComponent(handoff.stage,handoff.cap);
@@ -335,7 +352,7 @@
     // 目录重建后，键盘焦点不能落回文档开头。连续翻页时保持上、下一节按钮可操作。
     if(anchor){
       anchor.tabIndex=-1;anchor.focus({preventScroll:true});
-    }else if(key==='lesson'||priorID&&priorID!==currentID&&!document.activeElement.closest('.pager')){
+    }else if(key==='lesson'||priorID&&priorID!==currentID&&!document.activeElement.closest('.pager')||currentID==='chain'&&priorID==='chain'){
       $('lesson').focus({preventScroll:true});
     }
     if(Number.isFinite(offset))window.scrollTo({top:offset,behavior:'instant'});
