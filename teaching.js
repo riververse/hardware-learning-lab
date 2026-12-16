@@ -4,7 +4,7 @@
 (()=>{
   'use strict';
   const steps={
-    chain:['换大电容，哪部分一起变小？','单看 15.8 kΩ 和 33 nF 组成的低通。把输入的不同频率分别看作 100%，比较能从电容这一端出来的比例。',
+    chain:['同一个滤波器，两种起伏各能留下多少？','以第 3 个测点的初始接法为例。电阻 15.8 千欧（kΩ），电容 33 纳法（nF）。先把每种起伏进入这一级时的峰值看成 100%，再算出来时的比例。降到约 70.7% 对应的频率叫截止频率，比它更快的起伏也能通过一部分。',
       ['100 Hz 信号','95.0%','1 ÷ √(1 + (100 ÷ 305)²) ≈ 0.950','这组元件的截止频率约 305 Hz。100 Hz 的变化较慢，电容电压大致能跟上。'],
       ['2 kHz 干扰','15.1%','1 ÷ √(1 + (2000 ÷ 305)²) ≈ 0.151','快速起伏衰减得更多。若这一级的输入干扰峰值为 20 mV，出来只剩约 3 mV。'],
       '在上方选滤波前后的测点，再把电容换到 100 nF。截止频率降到约 101 Hz，2 kHz 干扰只剩约 5%，100 Hz 主波也只剩约 71%。'],
@@ -68,6 +68,59 @@
       ['上升 10 ns','128 mV','16 nH × 80 mA ÷ 10 ns = 128 mV','电感反对电流突然改变。这里算的是边沿期间的电感项。'],
       ['上升 40 ns','32 mV','16 nH × 80 mA ÷ 40 ns = 32 mV','电流变化速度降到四分之一，电感项也降到四分之一。'],
       '切到短回路，再观察尖峰。实际模型还叠加了电阻压降，比较时请分开看平台和边沿。']
+  };
+
+  /* 每节的两个例子各自是一段完整 Python 3。第一项为参数选择，第二项为读法，
+   * 最后两项为对应输出。只在选择工况时换文本，浏览器不执行外来脚本。 */
+  const python={
+    chain:[
+      k=>'from math import sqrt\nfreq = '+[100,2000][k]+'\nratio = freq / 305\nkeep = 1 / sqrt(1 + ratio**2)\nprint(round(100 * keep, 1), "%")',
+      '第一行从数学工具箱取出平方根函数 sqrt。把输入频率 freq 除以截止频率 305 Hz，得到倍数 ratio。**2 表示平方。keep 是保留下来的比例，乘 100 后用 round 保留一位小数，print 打印结果。','95.0 %','15.1 %'],
+    components:[
+      k=>'load = '+[10,1000][k]+'\nvolts = 1 * load / (10 + load)\nprint(round(volts, 2), "V")',
+      '电阻都用千欧。load 是后一级的输入电阻，它占总电阻的几分之几，就能分到输入 1 V 的几分之几。','0.5 V','0.99 V'],
+    basics:[
+      k=>'seconds = '+['0.001','0.0001'][k]+'\ncharge = 100e-9 * 1\namps = charge / seconds\nprint(round(amps * 1000, 1), "mA")',
+      '100e-9 表示 100 纳法换成法拉。电容量乘电压变化得到电荷量 charge。除以经过的秒数得到平均电流，再乘 1,000 换成毫安。','0.1 mA','1.0 mA'],
+    rc:[
+      k=>'from math import sqrt, cos, pi\npeak = 1 / sqrt(2)\n'+(k?'now = peak * cos(pi / 4)\nprint(round(now + now, 3), "V")':'print(round(peak, 3), "V")'),
+      'peak 是单路峰值，sqrt(2) 是 2 的平方根。两路和输入都相差 45°（一边领先、一边滞后），所以在输入最高时各自只有峰值的约七成。代码里 cos(pi / 4) 求的就是这个比例。','0.707 V','1.0 V'],
+    board:[
+      k=>'farads = '+['100e-9','1e-6'][k]+'\ncharge = 0.020 * 100e-9\ndrop = charge / farads\nprint(round(drop * 1000), "mV")',
+      '0.020 是电流的安培数，100e-9 是持续的秒数。两者相乘得到需要补的电荷量，再除以电容量 farads 得出下降的伏数。','20 mV','2 mV'],
+    path:[
+      k=>k?'gain = 1.1 / 3.3\nprint(round(gain, 3))':'lower = 10 / 2\nout = 3.3 * lower / (10 + lower)\nprint(round(out, 2), "V")',
+      '静止时，lower 是两只等值电阻并联后的阻值，单位千欧。快变时，gain 只描述输出与输入的幅度比。同一读数可以由不同原因造成。','1.1 V','0.333'],
+    problem:[
+      k=>'from math import exp\ncount = '+[1,5][k]+'\nleft = 3.3 * exp(-count)\nprint(round(left, 3), "V")',
+      'count 是经过了几个时间常数。exp(-count) 给出还没充上的比例。把 count 改成 6，与允许误差 0.010 V 比较。','1.214 V','0.022 V'],
+    divider:[
+      k=>'lower = '+(k?'1 / (1/10 + 1/10)':'10')+'\nout = 3.3 * lower / (10 + lower)\nprint(round(out, 2), "V")',
+      '电阻都用千欧。断开时 lower 只有一只电阻。接上负载后，两条支路并联，先把电阻的倒数相加再取倒数。第二行用下臂占总电阻的比例求电压。','1.65 V','1.1 V'],
+    storage:[
+      k=>'from math import exp\nfraction = exp(-1)\nvolts = 3.3 * '+(k?'fraction':'(1 - fraction)')+'\nprint(round(volts, 2), "V")',
+      'fraction 是经过一个时间常数后还剩下的差距比例。充电时用 1 减去它，放电时直接用它乘起始电压。','2.09 V','1.21 V'],
+    harmonics:[
+      k=>'first = '+[1,0.894][k]+'\nthird = (1 / 3) * '+[1,0.555][k]+'\npercent = 100 * third / first\nprint(round(percent, 1), "%")',
+      '把滤波前的基波峰值当成 1。first 和 third 分别乘各自的保留比例。结果表示第三次谐波占当前基波的百分之几。','33.3 %','20.7 %'],
+    impedance:[
+      k=>'from math import pi\nfreq = '+[1000,10000][k]+'\nxc = 1 / (2 * pi * freq * 160e-9)\nprint(round(xc, 1), "Ω")',
+      'pi 是圆周率。160e-9 是把 160 纳法换成法拉时的写法。频率 freq 在分母里，增大它就会减小容抗 xc。','994.7 Ω','99.5 Ω'],
+    passive:[
+      k=>'ohms = '+[50,100][k]+'\namps = 1 / ohms\nprint(amps * 100, "V")',
+      '谐振时用输入 1 V 除以电阻求电流 amps。再乘电容的容抗 100 Ω 得电容峰值。这种简化只用于这里的谐振点。','2.0 V','1.0 V'],
+    opamp:[
+      k=>'gain = '+[2,4][k]+'\npeak = 1 / 2 * gain\nlow = round(1.65 - peak, 2)\nprint(low, 1.65 + peak)',
+      '先将峰峰值除以 2 再乘放大倍数 gain。用中心电压减去和加上峰值，算出所需的最低和最高电压，单位伏。超过供电范围的部分无法实现。','0.65 2.65','-0.35 3.65'],
+    bode:[
+      k=>'from math import log10\nq = '+[0.707,1][k]+'\ndb = 20 * log10(q)\nprint(round(db, 2), "dB")',
+      '只有这里的观察频率等于固有频率，才直接拿 q 当幅度比。log10 求以 10 为底的对数，乘 20 换算成分贝。','-3.01 dB','0.0 dB'],
+    sampling:[
+      k=>'rate = '+[8000,16000][k]+'\nturn = 7000 / rate\nstep = turn - round(turn)\nprint(abs(step) * rate, "Hz")',
+      'turn 是相邻两点转过的圈数。减去最接近的整数圈，留下能看见的最短转动。abs 取绝对值，再乘每秒采样数得到频率大小。','1000.0 Hz','7000.0 Hz'],
+    noise:[
+      k=>'seconds = '+['10e-9','40e-9'][k]+'\nslope = 0.080 / seconds\nvolts = 16e-9 * slope\nprint(round(volts * 1000), "mV")',
+      'slope 表示每秒改变多少安培。16e-9 是把 16 纳亨换算成亨利。把两者相乘，估算这段时间内电感上的压降。','128 mV','32 mV']
   };
 
   /** 通过章节标题栏识别实际显示页。翻页有交接动画，hashchange 时旧页可能仍在。 */
@@ -181,8 +234,11 @@
     const id=location.hash.slice(1).split('/')[0]||'chain';
     if(!Object.hasOwn(steps,id))return;
     const lab=!document.getElementById('labs').hidden;
-    const before=document.querySelector(lab?'#practice':'.course-footer');
-    const old=before?.parentElement.querySelector('.calc-pair');
+    // 第一章紧接示波器读数就可以核算，避免读者先穿过读图问答。章节被缓存，
+    // 必须从整本书清除上次的示例，避免重新选课时命中隐藏章节里的旧按钮。
+    const host=document.getElementById(lab?'labs':'book');
+    const before=host.querySelector(lab?'#practice':id==='chain'?'[data-chapter="chain"] .think':'.course-footer');
+    const old=host.querySelector('.calc-pair');
     if(!before||old?.dataset.topic===id)return;
     old?.remove();
     const [title,scene,first,second,tip]=steps[id];
@@ -199,9 +255,34 @@
     const data=make('div','','calc-answer');
     data.setAttribute('role','status');
     data.setAttribute('aria-atomic','true');
+    const [program,reading,...expected]=python[id];
+    const demo=make('div','','calc-python');
+    const pre=make('pre'),code=make('code'),result=make('samp');
+    const head=make('div','','calc-heading'),copy=make('button','复制代码');
+    copy.type='button';
+    copy.onclick=async()=>{
+      const text=code.textContent;
+      try{
+        await navigator.clipboard.writeText(text);
+        if(text===code.textContent)copy.textContent='已复制';
+      }catch{
+        window.getSelection().selectAllChildren(code);
+        copy.textContent='已选中，请手动复制';
+      }
+    };
+    head.append(make('b','用 Python 3 核对'),copy);
+    pre.append(code);
+    const command=make('div'),story=make('div');
+    command.append(head,pre,result);
+    story.append(make('b','这几行算了什么？'),make('p',reading),make('small','切换上方两组条件，代码与预期输出会一起更新。例子只用 Python 自带功能。'));
+    demo.append(command,story);
     const show=([key,value,formula,why])=>{
       for(const b of row.children)b.setAttribute('aria-pressed',String(b.textContent===key));
       data.replaceChildren(make('strong',value),make('div',formula,'calc-math'),make('div',why));
+      const index=key===first[0]?0:1;
+      code.textContent=program(index);
+      result.textContent='预期输出　'+expected[index];
+      copy.textContent='复制代码';
     };
     for(const entry of [first,second]){
       const button=make('button',entry[0]);
@@ -212,7 +293,7 @@
     show(first);
     const note=make('div',tip,'calc-tip');
     note.prepend(make('b','回到实验　'));
-    paper.append(row,data);box.append(intro,paper,note);before.before(box);
+    paper.append(row,data);box.append(intro,paper,demo,note);before.before(box);
   }
   attach();
   new MutationObserver(attach).observe(tag,{childList:true});

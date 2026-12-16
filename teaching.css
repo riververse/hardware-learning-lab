@@ -6,6 +6,19 @@
   font-size:16px;line-height:1.8;color:#34465a;overflow-wrap:anywhere
 }
 #lesson .calc-pair>*{min-width:0}
+#lesson .chain-read p+p{margin-top:.5em}
+#lesson #chainData{color:#075e57;font-weight:600}
+#lesson .calc-python{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.18fr;gap:12px 36px;align-items:start;border-top:1px solid #d6dde3;padding-top:14px}
+#lesson .calc-python>div{min-width:0}
+#lesson .calc-python p{font-size:15px;margin:6px 0}
+#lesson .calc-python small{display:block;color:#46605e;font-weight:400}
+#lesson .calc-heading{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#lesson .calc-heading button{font-size:14px;color:#0b6059;background:transparent;cursor:pointer;border:none;min-height:42px;padding:4px 0;text-decoration:underline;text-underline-offset:4px}
+#lesson .calc-python pre{font:14px/1.75 Consolas,monospace;margin:4px 0 0;background:#132f35;color:#f2fbfc;padding:12px;border-radius:7px 7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#lesson .calc-python code{font:inherit}
+#lesson .calc-python samp{display:block;background:#dbece8;color:#094d47;padding:8px 12px;font-size:14px;border-radius:0 0 7px 7px}
+@media(max-width:1020px){#lesson .calc-python{grid-template-columns:1fr}}
+@media(max-width:405px){#lesson .calc-python pre{font-size:12.5px;padding:10px 6px}}
 #lesson .calc-pair small{font-size:13px;color:#445b87;font-weight:650}
 #lesson .calc-pair h2{font-size:clamp(19px,1.7vw,24px);line-height:1.45;color:#1d3148;letter-spacing:0;margin:6px 0 13px}
 #lesson .calc-choices{display:flex;flex-wrap:wrap;gap:6px}
