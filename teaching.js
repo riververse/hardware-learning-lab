@@ -251,6 +251,7 @@
     const intro=make('div');
     intro.append(make('small','算一遍 · 独立示例'),make('h2',title),make('div',scene));
     const row=make('div','','calc-choices');
+    const visual=window.createCircuitScene?.(id);
     const paper=make('div','','calc-paper');
     const data=make('div','','calc-answer');
     data.setAttribute('role','status');
@@ -280,6 +281,7 @@
       for(const b of row.children)b.setAttribute('aria-pressed',String(b.textContent===key));
       data.replaceChildren(make('strong',value),make('div',formula,'calc-math'),make('div',why));
       const index=key===first[0]?0:1;
+      visual?.show(index);
       code.textContent=program(index);
       result.textContent='预期输出　'+expected[index];
       copy.textContent='复制代码';
@@ -293,7 +295,9 @@
     show(first);
     const note=make('div',tip,'calc-tip');
     note.prepend(make('b','回到实验　'));
-    paper.append(row,data);box.append(intro,paper,demo,note);before.before(box);
+    paper.append(row);
+    if(visual)paper.append(visual.wrap);
+    paper.append(data);box.append(intro,paper,demo,note);before.before(box);
   }
   attach();
   new MutationObserver(attach).observe(tag,{childList:true});

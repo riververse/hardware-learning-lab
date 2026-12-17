@@ -77,3 +77,25 @@
  .chain-figure .reference-trace{animation:lock-scope .35s ease-out}
  @keyframes lock-scope{from{opacity:.25;stroke-dashoffset:12}}
 }
+
+/* 固定条件、图解、读数与代码属于同一道题。桌面并排读，手机按操作顺序排列。 */
+#lesson .calc-paper:has(.calc-scene){display:contents}
+#lesson .calc-scene{min-width:0}
+#lesson .calc-display{background:radial-gradient(ellipse at center,#204753,#102d36);border-radius:10px;overflow:hidden}
+#lesson .calc-display svg{width:100%;height:auto;display:block;font:14px/1.2 system-ui,sans-serif;letter-spacing:0;font-variant-numeric:tabular-nums}
+#lesson .calc-display svg.read-axis{cursor:crosshair;touch-action:pan-y pinch-zoom;user-select:none}
+#lesson .calc-scene p{margin:10px 0 0;font-size:15px;line-height:1.7;color:#375260}
+#lesson .calc-scrub{display:flex;align-items:center;gap:15px;margin:0 12px;padding:5px 4px 7px;border-top:1px solid #ffffff30}
+#lesson .calc-scrub button{background:#ccf3e8;color:#10383d;border:none;border-radius:6px;cursor:pointer;font-size:14px;min-width:56px;min-height:36px;font-weight:650}
+#lesson .calc-scrub input{margin:0;min-width:0;--accent:#62dfcb;height:44px}
+#lesson .calc-scrub :focus-visible{outline:2px solid #ffd98e;outline-offset:3px}
+#lesson .calc-answer strong{margin-top:0}
+@media(min-width:1021px){
+  #lesson .calc-scene{grid-column:2;grid-row:1/4;align-self:center}
+  #lesson .calc-pair:has(.calc-scene){grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);row-gap:14px}
+  #lesson .calc-pair:has(.calc-scene) .calc-answer{align-self:start}
+}
+@media(max-width:380px){
+  #lesson .calc-pair:has(.calc-scene){padding-inline:10px}
+  #lesson .calc-scrub{padding-inline:0}
+}
